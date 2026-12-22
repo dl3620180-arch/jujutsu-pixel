@@ -160,6 +160,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button class="menuButton" id="back">VOLTAR</button>
 </div>
 </div></div>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
@@ -178,6 +179,10 @@ let tojiZCooldown=0,tojiXCooldown=0;
 let chargedPunchHeld=false,chargedPunchCharge=0;
 const passiveHud=null;
 let facing=1,attack=null,playerKnock=0;
+// Estado de rede: salas reais pelo servidor Socket.IO.
+const MP_SERVER_URL='https://jujutsu-pixel-server.onrender.com';
+let mpSocket=null,mpInRoom=false,mpLocalId='',mpRemotePlayers=new Map();
+let mpLastSent=0;
 let ladoReal=1; // último lado pressionado: 1 = direita, -1 = esquerda
 const dummy={x:450,vx:0,vy:0,yOffset:0,stun:0,flash:0,hp:100,maxHp:100,respawn:0};
 const dummyStartX=450;
@@ -1032,6 +1037,7 @@ function draw(){
     drawTojiGroundShard();
     drawTojiAfterimages();
     drawPlayer();
+    drawRemotePlayers();
     drawTojiSword();
     drawHeldPistol();
     drawBarrageAfterimages();
@@ -1480,75 +1486,89 @@ function goMenu(){attack=null;soru=null;tojiBroken=false;tojiSharpened=false;toj
 function showChars(){charPanel.style.display='flex';if(state==='start')start.style.display='none';syncMobileControls();}
 function hideChars(){charPanel.style.display='none';if(state==='start')start.style.display='flex';syncMobileControls();}
 
-// Multiplayer: interface de salas e códigos. A conexão entre computadores
-// exige um servidor online, que ainda não faz parte deste arquivo HTML.
+// Multiplayer online: salas e sincronização pelo servidor Socket.IO.
 const mpPanel=document.getElementById('multiplayerPanel');
 const mpChoice=document.getElementById('mpChoice');
 const mpLobby=document.getElementById('mpLobby');
 const mpJoinBox=document.getElementById('mpJoinBox');
 let mpCurrentCode='';
-function mpNewCode(){
-  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code='';
-  for(let i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
-  return code;
+function mpShowChoice(){mpChoice.style.display='flex';mpLobby.style.display='none';mpJoinBox.style.display='none';}
+function mpOpen(){start.style.display='none';charPanel.style.display='none';pausePanel.style.display='none';mpPanel.style.display='flex';mpShowChoice();syncMobileControls();}
+function mpClose(){mpPanel.style.display='none';start.style.display='flex';syncMobileControls();}
+function mpConnect(){
+  if(mpSocket?.connected)return Promise.resolve(true);
+  if(!window.io){return Promise.reject(new Error('A biblioteca de conexão não carregou. Atualize a página e tente novamente.'));}
+  if(!mpSocket){
+    mpSocket=io(MP_SERVER_URL,{transports:['websocket','polling'],timeout:12000});
+    mpSocket.on('connect',()=>{mpLocalId=mpSocket.id;});
+    mpSocket.on('connect_error',()=>{const n=document.getElementById('mpLobbyNotice');if(n)n.textContent='Não foi possível conectar ao servidor. Aguarde alguns segundos e tente novamente.';});
+    mpSocket.on('room:update',data=>{
+      mpCurrentCode=data.code;
+      mpLocalId=mpSocket.id;
+      const list=document.getElementById('mpPlayers');
+      list.innerHTML='';
+      data.players.forEach((pl,i)=>{const el=document.createElement('div');el.className='mpPlayer';el.textContent=(i+1)+'. '+pl.name+(pl.id===mpLocalId?' — VOCÊ':'');list.appendChild(el);});
+      document.getElementById('mpCount').textContent=String(data.count);
+      document.getElementById('mpCode').textContent=data.code;
+      document.getElementById('mpLobbyNotice').textContent='Compartilhe o código com seus amigos. Aguardando jogadores…';
+      const ids=new Set(data.players.map(pl=>pl.id));
+      for(const id of mpRemotePlayers.keys())if(!ids.has(id))mpRemotePlayers.delete(id);
+    });
+    mpSocket.on('player:state',data=>{if(data&&data.id!==mpLocalId)mpRemotePlayers.set(data.id,{...data,received:performance.now()});});
+    mpSocket.on('game:started',()=>{mpPanel.style.display='none';mpInRoom=true;begin();});
+  }
+  return new Promise((resolve,reject)=>{
+    if(mpSocket.connected)return resolve(true);
+    const timer=setTimeout(()=>reject(new Error('O servidor demorou para responder. Tente novamente.')),15000);
+    mpSocket.once('connect',()=>{clearTimeout(timer);resolve(true);});
+    mpSocket.once('connect_error',err=>{clearTimeout(timer);reject(err);});
+    if(!mpSocket.active)mpSocket.connect();
+  });
 }
-function mpShowChoice(){
-  mpChoice.style.display='flex';
-  mpLobby.style.display='none';
-  mpJoinBox.style.display='none';
-}
-function mpOpen(){
-  start.style.display='none';
-  charPanel.style.display='none';
-  pausePanel.style.display='none';
-  mpPanel.style.display='flex';
-  mpShowChoice();
-  syncMobileControls();
-}
-function mpClose(){
-  mpPanel.style.display='none';
-  start.style.display='flex';
-  syncMobileControls();
-}
+function mpShowError(el,err){el.textContent=err?.message||'Não foi possível conectar ao servidor.';}
 document.getElementById('multiplayer').addEventListener('click',mpOpen);
 document.getElementById('mpMainBack').addEventListener('click',mpClose);
-document.getElementById('createRoom').addEventListener('click',()=>{
-  mpCurrentCode=mpNewCode();
-  document.getElementById('mpCode').textContent=mpCurrentCode;
-  document.getElementById('mpPlayers').innerHTML=
-    '<div class="mpPlayer">1. VOCÊ — ANFITRIÃO</div>'+
-    '<div class="mpEmpty">Aguardando outros jogadores…</div>';
-  document.getElementById('mpCount').textContent='1';
-  document.getElementById('mpLobbyNotice').textContent=
-    'Código criado. O compartilhamento e a entrada de outros jogadores precisam do servidor multiplayer online.';
-  mpChoice.style.display='none';
-  mpJoinBox.style.display='none';
-  mpLobby.style.display='flex';
+document.getElementById('createRoom').addEventListener('click',async()=>{
+  const notice=document.getElementById('mpLobbyNotice');notice.textContent='Conectando ao servidor…';
+  mpChoice.style.display='none';mpJoinBox.style.display='none';mpLobby.style.display='flex';
+  try{await mpConnect();mpSocket.emit('room:create',{name:'Jogador'},result=>{if(!result?.ok){notice.textContent=result?.error||'Não foi possível criar a sala.';return;}mpInRoom=true;mpCurrentCode=result.code;document.getElementById('mpCode').textContent=result.code;});}
+  catch(err){mpShowError(notice,err);}
 });
-document.getElementById('openJoin').addEventListener('click',()=>{
-  mpChoice.style.display='none';
-  mpLobby.style.display='none';
-  mpJoinBox.style.display='flex';
-  document.getElementById('mpCodeInput').value='';
-  document.getElementById('mpJoinNotice').textContent='Digite o código de seis caracteres da sala.';
-});
+document.getElementById('openJoin').addEventListener('click',()=>{mpChoice.style.display='none';mpLobby.style.display='none';mpJoinBox.style.display='flex';document.getElementById('mpCodeInput').value='';document.getElementById('mpJoinNotice').textContent='Digite o código de seis caracteres da sala.';});
 document.getElementById('joinBack').addEventListener('click',mpShowChoice);
 document.getElementById('lobbyBack').addEventListener('click',mpShowChoice);
-document.getElementById('mpCodeInput').addEventListener('input',e=>{
-  e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
-});
-document.getElementById('joinRoom').addEventListener('click',()=>{
-  const code=document.getElementById('mpCodeInput').value.trim();
-  const notice=document.getElementById('mpJoinNotice');
-  notice.textContent=code.length!==6
-    ?'O código precisa ter seis caracteres.'
-    :'Não foi possível conectar: o servidor multiplayer online ainda precisa ser configurado.';
+document.getElementById('mpCodeInput').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
+document.getElementById('joinRoom').addEventListener('click',async()=>{
+  const code=document.getElementById('mpCodeInput').value.trim();const notice=document.getElementById('mpJoinNotice');
+  if(code.length!==6){notice.textContent='O código precisa ter seis caracteres.';return;}
+  notice.textContent='Conectando ao servidor…';
+  try{await mpConnect();mpSocket.emit('room:join',{code,name:'Jogador'},result=>{if(!result?.ok){notice.textContent=result?.error||'Não foi possível entrar na sala.';return;}mpCurrentCode=result.code;mpInRoom=true;mpJoinBox.style.display='none';mpLobby.style.display='flex';document.getElementById('mpCode').textContent=result.code;});}
+  catch(err){mpShowError(notice,err);}
 });
 document.getElementById('lobbyPlay').addEventListener('click',()=>{
-  mpPanel.style.display='none';
-  begin();
+  if(!mpSocket?.connected||!mpInRoom){document.getElementById('mpLobbyNotice').textContent='Crie ou entre em uma sala antes de começar.';return;}
+  mpSocket.emit('game:start',{},result=>{if(!result?.ok)document.getElementById('mpLobbyNotice').textContent=result?.error||'Não foi possível iniciar.';});
 });
+function drawRemotePlayers(){
+  const now=performance.now();
+  for(const [id,p] of mpRemotePlayers){
+    if(now-p.received>2500){mpRemotePlayers.delete(id);continue;}
+    const x=Math.round(p.x-cameraX),foot=floorY-(p.y||0),toji=p.character==='toji';
+    ctx.save();ctx.globalAlpha=.94;
+    R(x+14,foot-4,30,4,'#3c5d38');
+    R(x+19,foot-42,9,23,toji?'#202126':'#252338');R(x+31,foot-42,9,23,toji?'#202126':'#252338');
+    R(x+16,foot-91,28,48,toji?'#e5e3df':'#302945');
+    R(x+19,foot-119,22,24,'#d8ad88');
+    R(x+16,foot-125,27,10,toji?'#101114':'#26344b');
+    R(x+(p.facing<0?8:40),foot-88,12,8,'#c99572');
+    ctx.restore();
+  }
+}
+setInterval(()=>{
+  if(!mpInRoom||!mpSocket?.connected||state!=='playing')return;
+  const now=performance.now();if(now-mpLastSent<50)return;mpLastSent=now;
+  mpSocket.emit('player:state',{x:worldX,y:player.yOffset,facing,character:activeCharacter,action:attack?.type||'idle'});
+},50);
 
 canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='playing'&&activeCharacter==='toji'&&!hasPistol&&tojiBroken){if(attack&&attack.type==='tojiThrow'&&attack.charging)releaseTojiCharge();else throwTojiShard();}else firePistol();});
 document.getElementById('play').onclick=begin;
