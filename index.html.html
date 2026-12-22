@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jujutsu Pixel — versão 87</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171717;font-family:"Courier New",monospace}
+#wrap{width:100%;height:100%;display:grid;place-items:center}
+#gameBox{position:relative;width:min(100vw,calc(100vh * 1.725));aspect-ratio:16/9;background:#a5a2a6;overflow:hidden}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(20,19,23,.40)}
+.menuButton{width:min(310px,65%);height:72px;border:4px solid #171717;background:#b9b6b8;color:#171717;box-shadow:inset 0 0 0 3px #e1dfe0,5px 5px 0 rgba(0,0,0,.55);font:bold 22px "Courier New",monospace;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:17px}
+.menuButton:hover{background:#d0cdcf}
+.menuButton:active{transform:translate(2px,2px);box-shadow:inset 0 0 0 3px #e1dfe0,3px 3px 0 rgba(0,0,0,.55)}
+.playIcon{width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:22px solid #171717}
+#pauseButton{display:none;position:absolute;top:10px;right:10px;width:48px;height:48px;border:3px solid #111;background:#777;color:#fff;font:bold 25px monospace;box-shadow:3px 3px #222;cursor:pointer}
+.panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(20,19,23,.72)}
+.panel .menuButton{height:62px;font-size:19px}
+#charactersPanel{background:rgba(20,19,23,.86);color:#eee}
+#charactersPanel h2{font-size:25px;letter-spacing:3px;margin:0 0 8px}
+.characterGrid{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;max-width:680px;padding:8px}
+.characterCard{width:270px;min-height:160px;border:3px solid #aaa;background:#39363d;color:#eee;padding:14px;display:flex;align-items:center;gap:15px;text-align:left;font:16px "Courier New",monospace;cursor:pointer;box-shadow:4px 4px #171717}
+.characterCard:hover{background:#514b56;border-color:#fff}
+.characterCard.selected{border-color:#e5c36b;box-shadow:inset 0 0 0 2px #8e7136,4px 4px #171717}
+.characterPortrait{width:62px;height:100px;position:relative;flex:none;background:#29262d;image-rendering:pixelated}
+.characterPortrait:before{content:"";position:absolute;left:17px;top:12px;width:29px;height:29px;background:#d8ad88;box-shadow:0 -9px #171c29, -5px -3px #171c29,7px -5px #171c29,0 32px #3d3156,0 42px #242338}
+.characterPortrait.toji:before{background:#c99572;box-shadow:0 -8px #111, -7px -2px #111,8px -5px #111,0 32px #e5e3df,0 42px #202126, -3px 47px #202126,8px 47px #202126}
+.characterPortrait.toji:after{content:"";position:absolute;left:30px;top:41px;width:11px;height:3px;background:#8b4545}
+.characterPreview{display:flex;align-items:center;gap:20px;border:3px solid #ddd;padding:12px 22px;background:#49464b}
+.pixelAvatar{width:36px;height:86px;position:relative}
+.pixelAvatar:before{content:"";position:absolute;left:5px;top:0;width:26px;height:25px;background:#d2a078;box-shadow:0 -6px #222b36,0 0 0 2px #171717}
+.pixelAvatar:after{content:"";position:absolute;left:4px;top:28px;width:28px;height:38px;background:#332c49;box-shadow:-9px 3px 0 -2px #d2a078,9px 3px 0 -2px #d2a078,0 39px #252331}
+
+/* Multiplayer menu */
+#multiplayerPanel{background:rgba(20,19,23,.91);color:#f2eef2;z-index:5}
+#mpChoice{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
+.mpBox{width:min(650px,90%);max-height:82%;overflow:auto;border:4px solid #aaa;background:#39363d;box-shadow:6px 6px #171717;padding:20px;display:flex;flex-direction:column;gap:13px}
+.mpBox h2{margin:0;text-align:center;letter-spacing:3px;font-size:25px}
+.mpPlayers{border:3px solid #aaa;background:#242127;min-height:150px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mpPlayer{padding:9px 12px;background:#514b56;border:2px solid #777;font-weight:bold}
+.mpEmpty{padding:8px 12px;color:#aaa;border:1px dashed #666}
+.mpCode{font-size:25px;letter-spacing:5px;text-align:center;color:#f1d17c;font-weight:bold}
+.mpInput{width:100%;height:56px;border:3px solid #171717;background:#eee;color:#171717;padding:8px 12px;font:bold 23px "Courier New",monospace;text-align:center;text-transform:uppercase}
+.mpHint{font-size:14px;text-align:center;color:#d1cbd2;line-height:1.4}
+.mpActions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.mpActions .menuButton{width:min(250px,100%);height:58px;font-size:18px}
+#mpMainBack{height:48px;width:210px;font-size:16px}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="gameBox">
+<canvas id="game" width="960" height="540"></canvas>
+<div class="overlay" id="startScreen">
+  <button class="menuButton" id="play"><span class="playIcon"></span></button>
+  <button class="menuButton" id="characters">PERSONAGENS</button>
+  <button class="menuButton" id="multiplayer">MULTIPLAYER</button>
+</div>
+<div id="lifeHud" style="display:none;position:absolute;top:12px;left:12px;z-index:3;color:#fff;font:bold 15px 'Courier New',monospace;text-shadow:2px 2px #222;pointer-events:none">
+  JOGADOR — 100 HP
+  <div style="width:170px;height:18px;border:3px solid #171717;background:#332d32;box-shadow:2px 2px #222"><div style="width:100%;height:100%;background:#c94b4b"></div></div>
+</div>
+
+<button id="pauseButton" aria-label="Pausar">Ⅱ</button>
+<div class="panel" id="pausePanel">
+  <button class="menuButton" id="resume">RESUME</button>
+  <button class="menuButton" id="mainMenu">MENU</button>
+</div>
+
+<div class="panel" id="multiplayerPanel">
+  <div id="mpChoice">
+    <button class="menuButton" id="createRoom">CRIAR SALA</button>
+    <button class="menuButton" id="openJoin">ENTRAR</button>
+  </div>
+
+  <div class="mpBox" id="mpLobby" style="display:none">
+    <h2>SALA DE JOGO</h2>
+    <div class="mpPlayers" id="mpPlayers"></div>
+    <div class="mpHint">JOGADORES: <span id="mpCount">1</span>/5</div>
+    <div class="mpHint">CÓDIGO DA SALA</div>
+    <div class="mpCode" id="mpCode">------</div>
+    <div class="mpHint" id="mpLobbyNotice">Compartilhe este código com seus amigos.</div>
+    <div class="mpActions">
+      <button class="menuButton" id="lobbyBack">VOLTAR</button>
+      <button class="menuButton" id="lobbyPlay">JOGAR</button>
+    </div>
+  </div>
+
+  <div class="mpBox" id="mpJoinBox" style="display:none">
+    <h2>ENTRAR NA SALA</h2>
+    <div class="mpHint">DIGITE O CÓDIGO DA SALA</div>
+    <input class="mpInput" id="mpCodeInput" maxlength="6" placeholder="EX.: A1B2C3" autocomplete="off">
+    <div class="mpHint" id="mpJoinNotice">Digite o código de seis caracteres da sala.</div>
+    <div class="mpActions">
+      <button class="menuButton" id="joinRoom">ENTRAR</button>
+      <button class="menuButton" id="joinBack">VOLTAR</button>
+    </div>
+  </div>
+  <button class="menuButton" id="mpMainBack">VOLTAR AO MENU</button>
+</div>
+
+<div class="panel" id="charactersPanel">
+  <h2>PERSONAGENS</h2>
+  <div class="characterGrid">
+    <button class="characterCard selected" id="selectDivergent"><div class="characterPortrait"></div><div><b>PUNHO DIVERGENTE</b></div></button>
+    <button class="characterCard" id="selectToji"><div class="characterPortrait toji"></div><div><b>CAÇADOR DE FEITICEIROS</b></div></button>
+  </div>
+  <button class="menuButton" id="back">VOLTAR</button>
+</div>
+</div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const start=document.getElementById('startScreen'),pauseBtn=document.getElementById('pauseButton');
+const pausePanel=document.getElementById('pausePanel'),charPanel=document.getElementById('charactersPanel');
+let state='start',keys={},worldX=260,walkTime=0,last=0,cameraX=0;
+let moveVelocity=0,sprintBoostUsed=false,kickDashVelocity=0,punchDashVelocity=0,tojiLungeTimer=0;
+let soru=null,soruCooldown=0;
+const tojiAfterimages=[];
+let sprintToggle=false;
+let activeCharacter='divergent';
+let divergentActive=false,divergentTimer=0,divergentCooldown=0;
+let kickCooldown=0,punchCooldown=0,barrageCooldown=0;
+// Recargas independentes das habilidades do Caçador de Feiticeiros.
+let tojiZCooldown=0,tojiXCooldown=0;
+let chargedPunchHeld=false,chargedPunchCharge=0;
+const passiveHud=null;
+let facing=1,attack=null,playerKnock=0;
+let ladoReal=1; // último lado pressionado: 1 = direita, -1 = esquerda
+const dummy={x:450,vx:0,vy:0,yOffset:0,stun:0,flash:0,hp:100,maxHp:100,respawn:0};
+const dummyStartX=450;
+const particles=[];
+const blackFlashEffects=[];
+let hitStopFrames=0,impactZoom={life:0,x:0,y:0,strength:0},impactShakeFrames=0,pendingTojiImpact=null;
+const smokeBursts=[];
+const groundWeapons=[],bullets=[];
+let tojiBroken=false,tojiSharpened=false,tojiKnifeAmmo=2,tojiShardsLaunched=0,tojiGroundShard=null;const tojiEmbedded=[];
+let weaponSpawnTimer=2400,hasPistol=false,pistolAmmo=0,pistolAngle=0;
+// Posições reais dos punhos, calculadas a partir das mesmas transformações usadas para desenhar os braços.
+let handAnchors={};
+let renderCamera={zoom:1,focusX:480,focusY:270};
+const floorY=410,worldWidth=4800;
+const player={w:58,h:142,vy:0,onGround:true};
+const flowers=[];
+let seed=9137;
+function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+for(let i=0;i<325;i++){
+  flowers.push({x:100+rand()*(worldWidth-200),y:floorY+18+rand()*112,type:Math.floor(rand()*4),scale:1+Math.floor(rand()*2)});
+}
+function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function drawWorld(){
+  // céu e faixa distante: o mundo se estende por dez telas
+  R(-1200,0,6000,540,'#a5a2a6');
+  R(-1200,330,6000,80,'#8e9b83');
+  // silhueta suave de colinas ao fundo
+  for(let i=0;i<7;i++){
+    let wx=i*900+150, sx=wx-cameraX*.28;
+    if(sx>-220&&sx<1100){
+      R(sx,300,230,110,'#82967b');
+      R(sx+35,275,150,30,'#82967b');
+      R(sx+75,255,75,22,'#82967b');
+    }
+  }
+  // chão verde
+  R(-1200,floorY,6000,2400,'#638b4e');
+  R(-1200,floorY,6000,7,'#9bbd68');
+  // textura repetível de grama no espaço do mundo
+  for(let i=0;i<180;i++){
+    let wx=i*61+((Math.floor(cameraX/61))*61), sx=wx-cameraX;
+    if(sx>=-5&&sx<965){
+      let yy=floorY+10+(i*29)%112;
+      R(sx,yy,3,2,i%3===0?'#426f43':(i%3===1?'#83a95a':'#557d45'));
+      if(i%4===0)R(sx+4,yy-3,2,5,'#79a657');
+    }
+  }
+  // flores distribuídas pelo cenário
+  for(const f of flowers){
+    const sx=f.x-cameraX;
+    if(sx < -12 || sx > 972) continue;
+    const s=f.scale, fy=f.y;
+    R(sx,fy,2,9*s,'#356b3c');
+    const colors=['#f2e6a2','#e8a6bd','#f3f0e7','#c8b3ed'];
+    const c=colors[f.type];
+    R(sx-3*s,fy-3*s,3*s,3*s,c);R(sx+2*s,fy-3*s,3*s,3*s,c);
+    R(sx-3*s,fy+1*s,3*s,3*s,c);R(sx+2*s,fy+1*s,3*s,3*s,c);
+    R(sx,fy-1*s,3*s,3*s,'#e7c65d');
+  }
+}
+function drawGroundWeapons(){
+  for(const w of groundWeapons){
+    const x=Math.round(w.x-cameraX),y=floorY-5;
+    if(x < -40 || x > 1000) continue;
+    // Pistola redesenhada: ferrolho, cano, mira, janela de ejeção e empunhadura.
+    R(x-16,y-7,29,8,'#17191f');R(x-14,y-9,25,3,'#666b77');
+    R(x+10,y-6,9,4,'#343944');R(x+17,y-5,4,2,'#aeb5c0');
+    R(x-8,y-4,12,3,'#9299a5');R(x-5,y-3,7,2,'#333842');
+    R(x-13,y+1,10,11,'#25232b');R(x-11,y+3,6,7,'#55483f');
+    R(x-2,y+1,7,3,'#17191f');R(x+2,y+2,3,5,'#a7acb5');
+    R(x-14,y-10,4,2,'#c6cbd2');R(x+8,y-10,3,2,'#c6cbd2');
+    R(x+18,y-4,3,2,'#d5d9df');
+  }
+}
+function drawBullets(){
+  for(const b of bullets){
+    const x=b.x-cameraX;
+    R(x-3,b.y-2,8,4,'#ffe08a');R(x-5,b.y-1,3,2,'#fff6c7');
+  }
+}
+function drawHeldPistol(){
+  if(!hasPistol)return;
+  const sx=worldX-cameraX,py=floorY-player.yOffset-player.h;
+  const shoulderY=py+51;
+  const targetX=dummy.x+27-worldX-31;
+  const targetY=floorY-dummy.yOffset-72-shoulderY;
+  pistolAngle=Math.atan2(targetY,targetX);
+  const shoulderX=sx+(Math.cos(pistolAngle)>=0?49:12);
+  ctx.save();ctx.translate(shoulderX,shoulderY);ctx.rotate(pistolAngle);
+  // Braço estendido e mão envolvendo a empunhadura.
+  R(-2,-6,24,12,activeCharacter==='toji'?'#17191e':'#302945');
+  R(16,-5,10,9,'#c99572');R(21,-3,5,5,'#d8a27e');
+  // Pistola com ferrolho metálico, cano, janela de ejeção e guarda-mato.
+  R(22,-8,22,10,'#1c2028');R(24,-10,19,3,'#777e8b');
+  R(39,-6,15,5,'#414854');R(51,-5,5,3,'#b6bdc8');
+  R(28,-5,11,3,'#aab1bd');R(30,-4,7,2,'#343b46');
+  R(25,2,9,12,'#25232b');R(27,4,5,7,'#665247');
+  R(24,1,3,4,'#17191f');R(24,5,2,4,'#b4bac4');
+  R(23,-11,4,2,'#d1d6df');R(42,-11,4,2,'#d1d6df');
+  ctx.restore();
+}
+function spawnWeapon(){
+  if(groundWeapons.length>=5)return;
+  const x=180+rand()*(worldWidth-360);
+  groundWeapons.push({x});
+}
+function updateWeaponSystem(dt){
+  weaponSpawnTimer-=dt;
+  if(weaponSpawnTimer<=0){
+    if(groundWeapons.length<5)spawnWeapon();
+    weaponSpawnTimer=2400;
+  }
+  if(!hasPistol){
+    const idx=groundWeapons.findIndex(w=>Math.abs((w.x+12)-(worldX+31))<42&&player.onGround);
+    if(idx>=0){groundWeapons.splice(idx,1);hasPistol=true;pistolAmmo=5;attack=null;chargedPunchHeld=false;chargedPunchCharge=0;}
+  }
+  for(let i=bullets.length-1;i>=0;i--){
+    const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+    const hitX=b.x>=dummy.x-8&&b.x<=dummy.x+62;
+    const hitY=b.y>=floorY-dummy.yOffset-122&&b.y<=floorY-dummy.yOffset-18;
+    if(hitX&&hitY&&dummy.hp>0){
+      dummy.hp=Math.max(0,dummy.hp-9);dummy.flash=9;dummy.stun=5;dummy.vx=Math.sign(b.vx)*8;
+      burst(dummy.x+27,b.y);bullets.splice(i,1);
+    }else if(b.life<=0||b.x<0||b.x>worldWidth){bullets.splice(i,1);}
+  }
+}
+function firePistol(){
+  if(state!=='playing'||!hasPistol||pistolAmmo<=0)return;
+  // O alvo mais próximo disponível é o boneco de treino nesta versão solo.
+  const sx=worldX+31,sy=floorY-player.yOffset-player.h+51;
+  const tx=dummy.x+27,ty=floorY-dummy.yOffset-72;
+  const angle=Math.atan2(ty-sy,tx-sx);
+  pistolAngle=angle;
+  const muzzleX=sx+Math.cos(angle)*48,muzzleY=sy+Math.sin(angle)*48;
+  bullets.push({x:muzzleX,y:muzzleY,vx:Math.cos(angle)*24,vy:Math.sin(angle)*24,life:240});
+  pistolAmmo--;
+  if(pistolAmmo<=0)hasPistol=false;
+}
+// ângulo dos braços na habilidade X
+function slamAngulo(t){
+  const sobe=Math.min(1,t/14), desce=Math.max(0,Math.min(1,(t-22)/5));
+  return .9+1.6*sobe*(2-sobe)+2.95*desce*desce;
+}
+function drawTojiSword(){
+  if(activeCharacter!=='toji'||hasPistol)return;
+  const rear=handAnchors.back||{x:worldX-cameraX+25,y:floorY-player.yOffset-64};
+  const front=handAnchors.front||{x:worldX-cameraX+65,y:floorY-player.yOffset-60};
+  const dx=front.x-rear.x,dy=front.y-rear.y;
+  let angle=Math.atan2(dy,dx);
+  if(attack&&attack.type==='tojiSlam'){
+    const t=attack.t, f=attack.facing??facing;
+    const raise=Math.min(1,t/14), down=Math.max(0,Math.min(1,(t-22)/5));
+    angle=f*slamAngulo(t)+Math.PI/2-f*.6*raise*(1-down);
+  }else if(attack&&attack.type==='tojiStaff'){
+    const t=attack.t;
+    const thrust=t>=8&&t<=19?Math.sin(Math.min(1,(t-8)/11)*Math.PI/2):t>19?Math.max(0,1-(t-19)/8):0;
+    angle+=(attack.facing??facing)*0.38*thrust;
+  }
+  ctx.save();ctx.translate(rear.x,rear.y);ctx.rotate(angle);
+  if(!tojiBroken || (attack&&attack.type==='tojiBreak'&&attack.t<16)){
+    R(-29,-5,29,10,'#702b2a');R(-27,-3,25,6,'#c65348');
+    R(7,-5,29,10,'#702b2a');R(9,-3,25,6,'#d05a4e');
+    R(43,-5,29,10,'#702b2a');R(45,-3,25,6,'#b84d43');
+    ctx.strokeStyle='#171719';ctx.lineWidth=2;ctx.strokeRect(0,-3,3,6);ctx.strokeRect(3,-2,3,4);ctx.strokeRect(36,-3,3,6);ctx.strokeRect(39,-2,3,4);
+    R(1,-1,2,2,'#aaa');R(37,-1,2,2,'#aaa');
+    R(-4,-7,7,14,'#c99572');R(52,-7,7,14,'#c99572');
+  }
+  ctx.restore();
+  if(tojiBroken){
+    const sharpening=!!(attack&&attack.type==='tojiBreak'&&((attack.t>=40&&attack.t<80)||(attack.t>=92&&attack.t<132)));
+    const sharpened=tojiSharpened||!!(attack&&attack.type==='tojiBreak'&&attack.t>=140);
+    const phase=sharpening?(attack.t>=92?attack.t-92:attack.t-40):0;
+    const progress=sharpening?Math.min(1,phase/40):0;
+    // As mãos seguram as extremidades externas; as duas metades cruzam
+    // exatamente no centro do peito, formando um X claro.
+    const cx=worldX-cameraX+31, cy=floorY-player.yOffset-68;
+    const rub=sharpening?Math.sin(progress*Math.PI*2)*4.5:0;
+    const crossAngle=(facing>=0?1:-1)*0.76;
+    const drawHandShard=(hand,flip)=>{
+      if(!hand)return;
+      const sign=flip?1:-1;
+      // O X só existe durante a afiação. Depois, cada pedaço acompanha
+      // sua própria mão, separado do outro e pronto para ser arremessado.
+      // O X é exclusivo da afiação. Na pose pronta, cada peça fica
+      // posicionada diretamente na mão correspondente, sem cruzamento.
+      const idleX=hand.x;
+      const idleY=hand.y+3;
+      const left=hand.x<cx;
+      const x=idleX;
+      const y=sharpening?hand.y:idleY;
+      const angle=sharpening?(left?-1.1:Math.PI+1.1):Math.PI/2;
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      if(sharpening)ctx.translate(18,0); // a mão segura a ponta do cabo
+      R(-19,-4,38,8,'#702b2a');R(-17,-2,34,4,'#c65348');
+      if(sharpened){
+        R(10,-4,12,8,'#aeb5b8');R(20,-3,9,6,'#e2e5e3');R(27,-2,4,4,'#f4f3e9');
+      }else{
+        R(10,-4,12,8,'#702b2a');R(12,-2,9,4,'#c65348');
+      }
+      R(-20,-5,5,10,'#d2a07d');
+      ctx.restore();
+    };
+    if(tojiKnifeAmmo>=2||attack&&attack.type==='tojiBreak')drawHandShard(handAnchors.front,false);
+    if(tojiKnifeAmmo>=1||attack&&attack.type==='tojiBreak')drawHandShard(handAnchors.back,true);
+    // Brilho no próprio cruzamento: as faíscas são geradas ali durante o atrito.
+    if(sharpening&&handAnchors.front&&handAnchors.back&&Math.floor(attack.t)%3===0){
+      const cx=(handAnchors.front.x+handAnchors.back.x)/2;
+      const cy=(handAnchors.front.y+handAnchors.back.y)/2-27;
+      for(let i=0;i<2;i++){
+        const a=(Math.random()-.5)*2.4;
+        R(cx-2+Math.cos(a)*3,cy-2+Math.sin(a)*3,2,2,'#ffe28a');
+      }
+    }
+    return;
+  }
+  return;
+  if(attack&&attack.type==='tojiBreak'&&attack.t>=14&&attack.t<24){
+    const shake=(Math.floor(attack.t*2)%2?1:-1)*2;ctx.translate(shake,0);
+  }
+  ctx.restore();
+}
+function drawTojiGroundShard(){
+  if(!tojiGroundShard)return;
+  ctx.save();ctx.translate(tojiGroundShard.x-cameraX,tojiGroundShard.y);ctx.rotate(-.16);
+  R(-19,-5,39,10,'#702b2a');R(-17,-3,35,6,'#c65348');R(-15,-1,31,2,'#e47768');ctx.restore();
+}
+function drawTojiEmbedded(){
+  for(const blade of tojiEmbedded){
+    ctx.save();ctx.translate(blade.x-cameraX,blade.y);ctx.rotate(blade.angle||0);
+    // A lâmina fica atravessada no corpo do alvo, com a base parcialmente escondida.
+    R(-8,-4,13,8,'#702b2a');R(-2,-3,19,6,'#c65348');R(13,-4,13,8,'#c8c9c9');R(24,-2,7,4,'#f1f1e8');ctx.restore();
+  }
+}
+
+function drawTojiFlyingShard(){
+  if(!attack||attack.type!=='tojiThrow'||attack.t<7||attack.t>=13)return;
+  const q=(attack.t-7)/6, sx=worldX-cameraX+31+(dummy.x+27-(worldX+31))*q;
+  const sy=floorY-player.yOffset-78-(floorY-dummy.yOffset-72-(floorY-player.yOffset-78))*q;
+  ctx.save();ctx.translate(sx,sy);ctx.rotate(attack.facing>0?-.12:Math.PI+.12);
+  R(-4,-3,25,6,'#c65348');R(16,-4,13,8,'#c8c9c9');R(27,-2,7,4,'#f1f1e8');ctx.restore();
+}
+
+function drawPlayer(){
+  // Aparência selecionável: Punho Divergente ou Caçador de Feiticeiros.
+  const toji=activeCharacter==='toji';
+  // Paleta base do Punho Divergente e variações próprias do Toji.
+  // Valores explícitos evitam referências às próprias constantes durante a inicialização.
+  const shirt=toji?'#e5e3df':'#302945';
+  const shirtMid=toji?'#f1efea':'#393653';
+  const shirtLight=toji?'#cbc9c4':'#51466a';
+  const pants=toji?'#202126':'#252338';
+  const pantsLight=toji?'#303137':'#39354d';
+  const hair=toji?'#101114':'#26344b';
+  const skin='#c99572';
+  const skinLight=toji?'#d8a27e':'#d8ad88';
+  // Âncoras precisam pertencer somente a este quadro; braços ocultos não deixam posições antigas.
+  handAnchors={};
+  const sx=Math.round(worldX-cameraX), foot=floorY-player.yOffset;
+  const moving=!!(keys.ArrowLeft||keys.KeyA||keys.ArrowRight||keys.KeyD);
+  const sprint=sprintToggle;
+  const phase=walkTime, walk=(moving||Math.abs(moveVelocity)>.18)&&player.onGround;
+  const stride=walk?Math.sin(phase)*(sprint?.48:.29):0;
+  const punchT=attack&&(attack.type==='punch'||attack.type==='chargedpunch'||attack.type==='tojiPowerPunch')?attack.t:0;
+  const chargingPunch=chargedPunchHeld&&!attack&&player.onGround;
+  const bodySway=walk?Math.sin(phase*2)*(sprint?2.2:1.2):0;
+  const slamCrouch=attack&&attack.type==='tojiSlam';
+  const slamRaise=slamCrouch?Math.max(0,Math.min(1,attack.t/14)):0;
+  const slamDown=slamCrouch?Math.max(0,Math.min(1,(attack.t-22)/5)):0;
+  const staffCrouch=attack&&attack.type==='tojiStaff'&&(attack.charging||attack.t<9);
+  const staffPrep=staffCrouch?(attack.charging?Math.min(1,attack.t/72):Math.sin(Math.min(1,attack.t/7)*Math.PI/2)):0;
+  const staffFacing=attack&&attack.type==='tojiStaff'?(attack.facing??facing):facing;
+  const bodyLean=slamCrouch?((-.13*slamRaise+.48*slamDown)*(attack.facing??facing)):(attack&&attack.type==='tojiStaff')?(attack.charging?0.24*staffFacing*staffPrep:attack.t<9?0.12*staffFacing*staffPrep:0):(attack&&(attack.type==='punch'||attack.type==='chargedpunch'||attack.type==='tojiPowerPunch'))?(punchT<4?-0.10*(punchT/4):punchT<7?-0.10:-0.10*(1-(punchT-7)/7)):0;
+  const uppercutPrep=attack&&attack.type==='uppercut'&&attack.t<4;
+  const uppercutRise=attack&&attack.type==='uppercut'?Math.max(0,Math.min(1,(attack.t-3)/5)):0;
+  const powerPunchSquat=attack&&attack.type==='tojiPowerPunch'?(attack.t<9?10+18*Math.min(1,attack.t/9):Math.max(0,28-(attack.t-9)*3)):0;
+  const slamSquat=slamCrouch?(4+24*slamDown):0;
+  const py=Math.round(foot-player.h+(walk?Math.abs(Math.sin(phase*2))*(sprint?4:2):0)+(uppercutPrep?4:staffCrouch?34*staffPrep:slamSquat+powerPunchSquat));
+
+  const airborne=!player.onGround;
+  const shadowW=Math.max(25,56-player.yOffset*.18);
+  R(sx+32-shadowW/2,floorY-4,shadowW,5,airborne?'#527747':'#3c5d38');
+
+  // O personagem agora tem segmentos separados: coxa, joelho, canela,
+  // ombro, cotovelo e antebraço. Os pequenos blocos nas juntas deixam
+  // a articulação visível sem perder o estilo pixelado.
+  const kick=attack&&(attack.type==='kick'||attack.type==='downkick')?attack.t:0;
+  const kickActive=kick>2&&kick<30;
+  let kickHip=0,kickKnee=0,backKickHip=0;
+  if(kickActive && attack.type==='downkick'){
+    // Variante aérea: a coxa acompanha o chute e a perna fica quase reta.
+    // Não dobra o joelho em ângulos extremos nem estica o membro.
+    if(kick<9){
+      const u=Math.max(0,Math.min(1,(kick-2)/7));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-0.18-0.42*smooth);
+      kickKnee=0.04;
+    }else if(kick<19){
+      kickHip=facing*(-0.60);
+      kickKnee=0.02;
+    }else{
+      const u=Math.max(0,Math.min(1,(kick-19)/11));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-0.60*(1-smooth));
+      kickKnee=0.02*(1-smooth);
+    }
+    backKickHip=facing*0.10;
+  }else if(kickActive){
+    // Chute frontal: a coxa inteira balança para a frente; o joelho
+    // recolhe na preparação e abre quase por completo no impacto.
+    if(kick<8){
+      const u=Math.max(0,Math.min(1,(kick-2)/6));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-0.12-0.38*smooth);
+      kickKnee=facing*(1.28-0.12*smooth);
+    }else if(kick<16){
+      const u=Math.max(0,Math.min(1,(kick-8)/8));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-0.50-0.66*smooth);
+      kickKnee=facing*(1.16-1.08*smooth);
+    }else if(kick<23){
+      const u=Math.max(0,Math.min(1,(kick-16)/7));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-1.16+0.34*smooth);
+      kickKnee=facing*(0.08+0.30*smooth);
+    }else{
+      const u=Math.max(0,Math.min(1,(kick-23)/7));
+      const smooth=u*u*(3-2*u);
+      kickHip=facing*(-0.82*(1-smooth));
+      kickKnee=facing*(0.38*(1-smooth));
+    }
+    // A perna de apoio inclina discretamente para trás para equilibrar o corpo.
+    backKickHip=facing*0.22;
+  }
+  // Soco curto e explosivo: extensão quase instantânea e recolhimento rápido.
+  const punch=attack&&attack.type==='tojiPowerPunch'?(punchT<7?0:punchT<13?(punchT-7)/6:punchT<22?Math.max(0,1-(punchT-13)/9):0):attack&&(attack.type==='punch'||attack.type==='uppercut'||attack.type==='chargedpunch')?(punchT<(attack.type==='chargedpunch'?5:3)?punchT/(attack.type==='chargedpunch'?5:3):punchT<(attack.type==='chargedpunch'?11:7)?1:Math.max(0,1-(punchT-(attack.type==='chargedpunch'?11:7))/(attack.type==='chargedpunch'?13:9))):0;
+  const chargePose=chargingPunch?Math.min(1,chargedPunchCharge/36):0;
+  const uppercutCrouch=uppercutPrep?Math.sin(Math.min(1,attack.t/3)*Math.PI/2):0;
+  const frontX=facing>0?42:20, backX=facing>0?20:42;
+
+  function leg(x,hip,knee,front){
+    ctx.save();ctx.translate(sx+x,py+91);ctx.rotate(hip);
+    if(toji){
+      // Calça larga em blocos simples, sem sombras ou faixas internas.
+      R(-9,-1,18,24,'#202126');
+    }else{R(-7,0,14,21,pants);R(-7,4,14,6,shirtLight);}
+    ctx.translate(0,20);if(toji){R(-8,-5,16,12,'#202126');}else{R(-7,-5,14,11,skin);} // joelho articulado
+    ctx.rotate(knee);
+    if(toji){
+      R(-8,0,16,28,'#202126');
+      R(-7,27,14,5,'#17181c');
+    }else{
+      R(-6,0,12,24,pants);R(-6,12,12,9,pantsLight);
+      R(-6,3,12,13,shirtLight);R(-5,22,12,5,'#171923');
+    }
+    ctx.restore();
+  }
+  leg(frontX,kickActive?kickHip:stride+uppercutCrouch*.16-staffPrep*.22*staffFacing,kickActive?kickKnee:uppercutCrouch*.48+staffPrep*.62*staffFacing,true);
+  leg(backX,kickActive?backKickHip:-stride*(sprint?1.15:1)-uppercutCrouch*.12+staffPrep*.16*staffFacing,uppercutCrouch*.28+staffPrep*.48*staffFacing,false);
+
+  // Tronco e uniforme.
+  ctx.save();ctx.translate(sx+31,py+69+bodySway+staffPrep*8+slamSquat*.38);ctx.rotate(bodyLean);ctx.translate(-(sx+31),-(py+69+bodySway));
+  if(toji){
+    // Camiseta branca justa de mangas curtas, inspirada no visual de Shibuya.
+    R(sx+12,py+43+bodySway,38,49,'#e5e3df');
+    R(sx+7,py+47+bodySway,11,15,'#e5e3df');
+    R(sx+44,py+47+bodySway,11,15,'#e5e3df');
+    R(sx+15,py+47+bodySway,32,41,'#f1efea');
+    R(sx+13,py+90+bodySway,36,4,'#e5e3df');
+    // Cintura escura simples, sem adornos extras.
+    R(sx+13,py+92+bodySway,36,4,'#202126');
+  }else{
+    R(sx+8,py+42+bodySway,46,54,shirt);R(sx+12,py+46+bodySway,38,47,shirtMid);
+    R(sx+18,py+49+bodySway,26,40,shirtLight);R(sx+29,py+49+bodySway,4,39,shirt);
+    R(sx+13,py+88+bodySway,36,6,shirt);R(sx+17,py+57+bodySway,7,3,'#c0b4ce');R(sx+17,py+62+bodySway,3,12,'#c0b4ce');
+  }
+  ctx.restore();
+
+  function arm(x,angle,elbow,side){
+    ctx.save();ctx.translate(sx+x,py+50+staffPrep*6+slamSquat*.52);ctx.rotate(angle);
+    if(toji){R(-8,0,16,13,'#e5e3df');}else{R(-6,0,12,19,shirt);R(-6,5,12,5,shirtLight);}
+    ctx.translate(0,18);R(-5,-4,10,9,skin); // cotovelo
+    ctx.rotate(elbow);if(toji){R(-5,0,10,18,skin);}else{R(-5,0,10,18,shirt);R(-5,12,10,6,shirtLight);}
+    R(-6,17,13,10,skinLight);R(-5,19,11,6,skin);
+    // Calcula a posição real da mão, removendo apenas o zoom da câmera.
+    // Não inverta a matriz inteira do braço: isso apagaria a posição do braço
+    // e faria o bastão aparecer longe do personagem.
+    const m=ctx.getTransform();
+    const px=m.e+m.c*22, pyHand=m.f+m.d*22;
+    handAnchors[side]={
+      x:renderCamera.focusX+(px-480)/renderCamera.zoom,
+      y:renderCamera.focusY+(pyHand-270)/renderCamera.zoom
+    };
+    ctx.restore();
+  }
+  if(hasPistol){
+    // A pistola já desenha o braço que a segura; desenhe apenas o braço oposto.
+    // Isso evita um terceiro braço quando os efeitos do personagem estão ativos.
+    const pistolOnRight=Math.cos(pistolAngle)>=0;
+    if(pistolOnRight) arm(12,0,0,'left');
+    else arm(50,0,0,'right');
+  }else if(toji){
+    const staffFacing=attack&&(attack.type==='tojiStaff'||attack.type==='tojiSlam')?(attack.facing??facing):facing;
+    const thrust=attack&&attack.type==='tojiStaff'&&attack.t>=8&&attack.t<=19?Math.sin(Math.min(1,(attack.t-8)/11)*Math.PI/2):attack&&attack.type==='tojiStaff'&&attack.t>19?Math.max(0,1-(attack.t-19)/8):0;
+    const lead=staffFacing>0?50:12, rear=staffFacing>0?12:50;
+    if(slamCrouch){
+      // Ergue os dois braços acima da cabeça com o bastão; depois os lança
+      // para baixo junto com o tronco, terminando num agachamento forte.
+      const f=attack.facing??facing, a=f*slamAngulo(attack.t);
+      const dobra=f*.35*(1-slamDown)*slamRaise;
+      arm(37,a,dobra,'front');
+      arm(25,a,dobra,'back');
+    }else if(attack&&attack.type==='tojiThrow'){
+      const prep=attack.charging?Math.min(1,attack.t/48):Math.max(0,1-attack.t/10);
+      const release=attack.charging?0:Math.min(1,attack.t/7);
+      arm(lead,-staffFacing*(1.0+prep*.95-release*2.0),staffFacing*(.22+prep*.10),'front');
+      arm(rear,staffFacing*(.55+prep*.22-release*.55),staffFacing*.08,'back');
+    }else if(attack&&attack.type==='tojiBreak'){
+      const pull=Math.max(0,Math.min(1,(attack.t-4)/12));
+      const rubbing=(attack.t>=40&&attack.t<80)||(attack.t>=92&&attack.t<132);
+      const rubPhase=attack.t>=92?attack.t-92:attack.t-40;
+      // As mãos chegam uma perto da outra na altura do peito; os antebraços
+      // se cruzam em sentidos opostos para sustentar as duas partes do tchaco.
+      const rub=rubbing?Math.sin(Math.min(1,rubPhase/40)*Math.PI*2)*.13:0;
+      const hold=attack.t>=16?1:pull;
+      if(rubbing){
+        const v=Math.sin(Math.min(1,rubPhase/40)*Math.PI*2)*5;
+        // calcula ombro e cotovelo para a mão chegar em (tx,ty); out: -1 = braço direito, 1 = esquerdo
+        const reach=(x,tx,ty,out,side)=>{
+          const dx=tx-x,dy=ty-50,d=Math.min(39.9,Math.hypot(dx,dy));
+          const a=Math.atan2(-dx,dy)+out*Math.acos((18*18+d*d-22*22)/(36*d));
+          const b=Math.atan2(-(dx+18*Math.sin(a)),dy-18*Math.cos(a));
+          arm(x,a,Math.atan2(Math.sin(b-a),Math.cos(b-a)),side);
+        };
+        reach(12,17,82+v,1,lead===12?'front':'back');
+        reach(50,45,82-v,-1,lead===50?'front':'back');
+      }else if(attack.t>=16){
+        // Pose de espera: cotovelos dobrados, mãos erguidas diante do peito.
+        if(lead===50){arm(lead,.92,0,'front');arm(rear,-.92,0,'back');}
+        else{arm(lead,-.92,0,'front');arm(rear,.92,0,'back');}
+      }else{
+        arm(lead,-staffFacing*(.28+hold*.88),staffFacing*(.10+hold*.12),'front');
+        arm(rear,staffFacing*(.28+hold*.88),staffFacing*(.08+hold*.12),'back');
+      }
+    }else if(attack&&attack.type==='tojiPowerPunch'){
+      // Soco Z: o punho oposto à direção do golpe recua e sobe primeiro;
+      // depois atravessa o corpo e se estende na direção escolhida.
+      const punchDir=attack.facing??-facing;
+      const strikingArmX=punchDir<0?50:12;
+      const supportArmX=punchDir<0?12:50;
+      const prep=Math.max(0,Math.min(1,attack.t/9));
+      const extension=Math.max(0,Math.min(1,(attack.t-9)/7));
+      const retract=Math.max(0,Math.min(1,(attack.t-16)/10));
+      const prepAngle=punchDir*0.95*prep;
+      const strikeAngle=punchDir>0?-1.48*extension:1.48*extension;
+      const angle=attack.t<9?prepAngle:attack.t<16?(punchDir>0?-0.95-0.53*extension:0.95+0.53*extension):strikeAngle*(1-retract);
+      arm(strikingArmX,angle,punchDir*(attack.t<7?-.28:.10)*(1-retract),'front');
+      arm(supportArmX,punchDir*.18*(1-retract),0,'back');
+    }else if(tojiBroken){
+      // Pose permanente após a afiação: braços abaixados e levemente
+      // afastados do tronco. Cada mão termina em um lado diferente.
+      if(lead===50){
+        arm(lead,-0.62,0.08,'front');
+        arm(rear,0.62,-0.08,'back');
+      }else{
+        arm(lead,0.62,-0.08,'front');
+        arm(rear,-0.62,0.08,'back');
+      }
+    }else{
+      arm(lead,staffFacing*(0.92+0.30*thrust),staffFacing*(0.08+0.10*thrust),'front');
+      arm(rear,staffFacing*(0.48+0.36*thrust),staffFacing*(0.05+0.08*thrust),'back');
+    }
+  }else if(attack&&attack.type==='barrage'){
+    // Durante a barragem, os braços do personagem ficam recolhidos;
+    // os vários punhos frontais são desenhados à frente na camada de efeitos.
+  }else if(punch>0){
+    const upper=attack.type==='uppercut';
+    const charged=attack.type==='chargedpunch';
+    const leadArmX=facing>0?50:12, rearArmX=facing>0?12:50;
+    if(charged){
+      // O soco carregado é desferido com o punho de trás, cruzando o corpo.
+      arm(leadArmX,0,0,'front');
+      arm(rearArmX,-facing*(1.75*punch),facing*.22*punch,'back');
+    }else{
+      arm(leadArmX,upper?-facing*(2.65*punch):-facing*1.55*punch,upper?facing*(0.18*punch):facing*.10*punch,'front');
+      arm(rearArmX,0,0,'back');
+    }
+  }else if(chargingPunch){
+    // O punho oposto à direção do golpe sobe e recua para preparar o cruzado.
+    const leadArmX=facing>0?50:12, rearArmX=facing>0?12:50;
+    arm(leadArmX,-facing*.10,0,'front');
+    arm(rearArmX,facing*(1.35+chargePose*.55),-facing*(.45+chargePose*.38),'back');
+  }else{
+    arm(12,-stride*(sprint?1.05:.55),sprint?Math.abs(stride)*.35:0,'left');arm(50,stride*(sprint?1.05:.55),sprint?Math.abs(stride)*.35:0,'right');
+  }
+
+  // A cabeça acompanha a mesma inclinação e deslocamento do tronco durante a estocada.
+  ctx.save();ctx.translate(sx+31,py+69+bodySway+staffPrep*8+slamSquat*.38);ctx.rotate(bodyLean);ctx.translate(-(sx+31),-(py+69+bodySway));
+  // Cabeça quadrada e cabelo em blocos.
+  R(sx+25,py+34,14,12,skin);R(sx+18,py+5,30,32,skinLight);R(sx+21,py+9,24,23,(toji?'#d3a080':'#e0b895'));
+  R(sx+14,py+17,5,8,skin);R(sx+47,py+17,5,8,skin);
+  if(toji){
+    // Cabelo preto mais liso: topo contínuo, franja baixa e laterais alinhadas.
+    R(sx+15,py+1,35,10,hair);R(sx+18,py-2,29,6,hair);
+    R(sx+14,py+5,7,17,hair);R(sx+45,py+5,7,17,hair);
+    R(sx+20,py+8,9,5,hair);R(sx+29,py+7,10,5,hair);R(sx+39,py+8,8,5,hair);
+  }else{
+    R(sx+15,py+3,35,11,hair);R(sx+18,py-2,10,8,hair);R(sx+29,py-5,9,10,hair);R(sx+40,py,10,8,hair);
+    R(sx+13,py+8,7,15,hair);R(sx+45,py+7,7,13,hair);
+  }
+  R(sx+21,py+5,8,4,(toji?'#282b31':'#35415a'));R(sx+35,py+2,7,4,(toji?'#282b31':'#35415a'));
+  R(sx+21,py+16,7,3,'#49352e');R(sx+36,py+16,7,3,'#49352e');R(sx+22,py+20,5,5,'#f0e8d8');R(sx+37,py+20,5,5,'#f0e8d8');
+  R(sx+24,py+21,3,4,toji?'#858b94':'#26394d');R(sx+39,py+21,3,4,toji?'#858b94':'#26394d');R(sx+30,py+29,7,2,'#9b6258');
+  if(toji){
+    // Cicatriz característica no canto da boca.
+    R(sx+29,py+29,8,2,'#8d5149');
+  }else{
+    R(sx+22,py+38,17,6,'#873e42');R(sx+24,py+39,13,2,'#b65a58');
+  }
+  ctx.restore();
+}
+function drawDummy(){
+  const x=Math.round(dummy.x-cameraX), y=floorY-dummy.yOffset;
+  if(x < -100 || x > 1060) return;
+  // Boneco de madeira de treino: cabeça, tronco, braços e pernas em blocos.
+  const lean=Math.max(-10,Math.min(10,dummy.vx*0.8));
+  // Barra de vida do boneco de treino (100 HP).
+  const barX=x-25,barY=y-137;R(barX-2,barY-2,54,10,'#171717');R(barX,barY,50,6,'#4a2525');
+  if(dummy.hp>0)R(barX,barY,Math.max(0,50*dummy.hp/dummy.maxHp),6,'#d94d4d');
+  ctx.fillStyle='#fff';ctx.font='bold 10px Courier New';ctx.textAlign='center';ctx.fillText(dummy.hp+' / 100',x,barY-5);ctx.textAlign='left';
+  ctx.save();ctx.translate(x+27,y-4);ctx.rotate(lean*0.012);
+  R(-5,-103,10,15,'#8a542e');R(-13,-116,26,18,'#b77b43');
+  R(-10,-112,20,10,'#c58a4e');R(-4,-98,8,12,'#754323');
+  R(-16,-88,32,38,'#9a6035');R(-12,-84,24,30,'#b4773f');
+  R(-43,-84,27,9,'#8b512b');R(-51,-82,12,9,'#b4773f');
+  R(16,-84,27,9,'#8b512b');R(39,-82,12,9,'#b4773f');
+  R(-12,-52,10,36,'#80502f');R(2,-52,10,36,'#80502f');
+  R(-15,-19,15,13,'#674126');R(1,-19,15,13,'#674126');
+  // nós e veios da madeira
+  R(-5,-108,3,3,'#6d4227');R(-7,-73,3,18,'#754727');R(5,-65,3,15,'#754727');
+  if(dummy.flash>0){R(-16,-116,32,96,'rgba(255,230,150,.22)');}
+  ctx.restore();
+}
+function spawnImpactSmoke(x,y,charged=false){
+  // A estocada carregada cria uma nuvem mais volumosa e com mais partículas.
+  const count=charged?20:11;
+  for(let i=0;i<count;i++){
+    const a=(Math.PI*2*i/count)+(Math.random()-.5)*.3;
+    const speed=1.1+Math.random()*2.1;
+    smokeBursts.push({x:x+(Math.random()-.5)*12,y:y+(Math.random()-.5)*10,
+      vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-1.2,
+      r:11+Math.random()*10,life:34+Math.random()*16,max:50});
+  }
+}
+function spawnTojiGroundSlam(x,y){
+  // Explosão ampla: uma nuvem densa, com expansão lateral e duração próxima de 1 s.
+  for(let i=0;i<76;i++){
+    const a=(Math.PI*2*i/76)+(Math.random()-.5)*.38;
+    const speed=2.0+Math.random()*5.0;
+    smokeBursts.push({x:x+(Math.random()-.5)*34,y:y+(Math.random()-.5)*12,
+      vx:Math.cos(a)*speed,vy:Math.sin(a)*speed*.72-1.5-Math.random()*2.0,
+      r:17+Math.random()*20,life:55+Math.random()*9,max:64});
+  }
+  // O impacto lança torrões maiores e menores em um arco largo.
+  const debrisColors=['#655b50','#827568','#a0937e','#4f5149','#b0a18a'];
+  for(let i=0;i<58;i++){
+    const side=i%2?1:-1;
+    particles.push({x:x+(Math.random()-.5)*34,y:y-4,
+      vx:side*(2.8+Math.random()*8.0),vy:-(3.0+Math.random()*8.0),
+      s:3+Math.floor(Math.random()*7),life:32+Math.random()*18,c:debrisColors[i%debrisColors.length]});
+  }
+  // Lasca fina e poeira clara acentuam a pancada contra o terreno.
+  for(let i=0;i<24;i++){
+    const a=Math.PI*2*i/24,sp=3+Math.random()*5;
+    particles.push({x,y:y-5,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,s:2+Math.floor(Math.random()*2),life:18+Math.random()*12,c:'#d8d0bd'});
+  }
+}
+
+function spawnExplosao(x,y,k){
+  for(let i=0;i<18;i++){
+    smokeBursts.push({x:x+(Math.random()-.5)*44,y:y-Math.random()*36,
+      vx:(Math.random()-.5)*4*k,vy:-(1+Math.random()*3)*k,r:(15+Math.random()*20)*k,life:28+Math.random()*12,max:40});
+  }
+  const cores=['#fff3b0','#ffb52e','#ff6a1f','#655b50'];
+  for(let i=0;i<42;i++){
+    particles.push({x,y:y-8,vx:(Math.random()-.5)*12*k,vy:-(3+Math.random()*10)*k,
+      s:5+Math.floor(Math.random()*7),life:14+Math.random()*16,c:cores[i%4]});
+  }
+}
+function drawImpactSmoke(){
+  for(const p of smokeBursts){
+    const a=Math.max(0,p.life/p.max)*.30;
+    ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#c7cbd0';
+    ctx.beginPath();ctx.arc(p.x-cameraX,p.y,p.r,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#e2e4e7';ctx.beginPath();ctx.arc(p.x-cameraX-p.r*.35,p.y-p.r*.22,p.r*.58,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+}
+function drawParticles(){
+  for(const p of particles) R(p.x-cameraX,p.y,p.s,p.s,p.c);
+}
+function burst(x,y){
+  const colors=['#fff1b0','#f2cf67','#e9e9e9','#c9d8df'];
+  for(let i=0;i<18;i++){
+    const a=Math.PI*2*i/18,sp=1.5+(i%4)*.8;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,s:3+(i%2),life:18+(i%7),c:colors[i%colors.length]});
+  }
+}
+function soruBurst(x,y,dir){
+  // Riscos pretos curtos, como distorção de velocidade; sem partículas coloridas.
+  for(let i=0;i<9;i++){
+    const back=-dir*(8+(i%4)*7);
+    particles.push({x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*30,
+      vx:back,vy:(Math.random()-.5)*1.6,s:2+(i%2),life:7+(i%4),c:i%3?'#090909':'#252525'});
+  }
+}
+function blueImpactBurst(x,y){
+  // Quadradinhos azuis nascem apenas no ponto real do impacto, junto ao NPC.
+  const colors=['#d5f5ff','#72d8ff','#36aaff','#168cff'];
+  for(let i=0;i<16;i++){
+    const a=(Math.PI*2*i/16)+(Math.random()-.5)*.22;
+    const speed=1.25+(i%4)*.48;
+    particles.push({x:x+(Math.random()-.5)*5,y:y+(Math.random()-.5)*5,
+      vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-0.35,
+      s:3+(i%2),life:13+(i%5),c:colors[i%colors.length]});
+  }
+}
+function spawnBlackFlash(x,y){
+  const bolts=[];
+  // Um raio principal grande, acompanhado por descargas menores.
+  for(let b=0;b<3;b++){
+    const pts=[];
+    let px=x+(Math.random()-.5)*105;
+    let py=y+(Math.random()-.5)*82;
+    pts.push([px,py]);
+    const dir=(Math.random()-.5)*1.65;
+    for(let k=0;k<7;k++){
+      px+=dir*32+(Math.random()-.5)*76;
+      py+=(Math.random()-.5)*82;
+      pts.push([px,py]);
+    }
+    bolts.push(pts);
+  }
+  blackFlashEffects.push({x,y,life:25,maxLife:25,bolts});
+  // Pequenos fragmentos claros dão brilho ao contorno vermelho.
+  for(let i=0;i<30;i++){
+    const a=Math.PI*2*i/30,sp=2.2+Math.random()*5;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,s:3+(i%4),life:12+Math.random()*12,c:i%3===0?'#ffffff':i%3===1?'#ffb8bd':'#ff2020'});
+  }
+}
+function drawBlackFlashEffects(){
+  for(const fx of blackFlashEffects){
+    const alpha=Math.min(1,fx.life/7);
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    ctx.lineJoin='miter';
+    ctx.lineCap='square';
+    for(let bi=0;bi<fx.bolts.length;bi++){
+      const pts=fx.bolts[bi];
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0]-cameraX,pts[0][1]);
+      for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0]-cameraX,pts[i][1]);
+      // Borda preta larga, núcleo vermelho ampliado e filete branco luminoso.
+      ctx.strokeStyle='#050508';ctx.lineWidth=10;ctx.stroke();
+      ctx.strokeStyle='#a90016';ctx.lineWidth=7.5;ctx.stroke();
+      ctx.strokeStyle='#f0182b';ctx.lineWidth=5.2;ctx.stroke();
+      ctx.strokeStyle='#ff4650';ctx.lineWidth=3.2;ctx.stroke();
+      if(bi===0){
+        ctx.strokeStyle='#fff4f4';ctx.lineWidth=1;ctx.stroke();
+        ctx.strokeStyle='#ffffff';ctx.lineWidth=0.5;ctx.stroke();
+      }else{
+        ctx.strokeStyle='#ffd9dc';ctx.lineWidth=0.7;ctx.stroke();
+      }
+    }
+    // Reflexos brancos em pequenos segmentos do raio principal.
+    const main=fx.bolts[0];
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=1;ctx.lineCap='square';
+    for(let i=1;i<main.length-1;i+=2){
+      ctx.beginPath();
+      ctx.moveTo(main[i][0]-cameraX-5,main[i][1]-3);
+      ctx.lineTo(main[i][0]-cameraX+7,main[i][1]+4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function spawnDivergentFlames(){
+  if(state!=='playing'||!divergentActive||(attack&&attack.type==='barrage'))return;
+  // As âncoras são atualizadas no desenho dos braços; as partículas nascem
+  // exatamente na mão e herdam um pouco do movimento do punho.
+  for(const hand of Object.values(handAnchors)){
+    if(!hand)continue;
+    for(let i=0;i<3;i++){
+      const spread=(Math.random()-.5)*13;
+      particles.push({
+        // handAnchors usa coordenadas da tela; partículas usam coordenadas do mundo.
+        // Soma cameraX para que o efeito permaneça preso às mãos quando a câmera acompanha o jogador.
+        x:hand.x+cameraX+spread,
+        y:hand.y-2+(Math.random()-.5)*8,
+        vx:(Math.random()-.5)*1.25,
+        vy:-.75-Math.random()*1.7,
+        s:4+Math.floor(Math.random()*4),
+        life:13+Math.random()*13,
+        c:['#0878ed','#159fff','#43caff','#a4edff'][Math.floor(Math.random()*4)],
+        flame:true
+      });
+    }
+  }
+}
+function drawBarrageAfterimages(){
+  if(!attack||attack.type!=='barrage')return;
+  const sx=Math.round(worldX-cameraX), foot=floorY-player.yOffset;
+  const py=Math.round(foot-player.h);
+  const targetX=attack.targetLocked ? dummy.x-cameraX+27 : sx+230*facing;
+  const targetY=floorY-76;
+  const chestX=sx+31, chestY=py+70;
+  const travelFrames=27, spawnEvery=6;
+  const newest=Math.floor(attack.t/spawnEvery);
+  // Braços inteiros, rígidos e semitransparentes: quatro no máximo, todos
+  // dentro do triângulo entre o peito e o alvo, convergindo para a ponta.
+  for(let n=Math.max(0,newest-3);attack.t<157&&n<=newest;n++){
+    const age=attack.t-n*spawnEvery;
+    if(age<0||age>=travelFrames)continue;
+    const p=age/travelFrames;
+    const ease=1-Math.pow(1-p,1.55);
+    const lane=[-31,-11,11,31][n%4];
+    const startX=chestX+facing*5;
+    const startY=chestY+lane;
+    const endX=targetX-facing*13;
+    const endY=targetY+lane*.08;
+    const cx=startX+(endX-startX)*ease;
+    const cy=startY+(endY-startY)*ease;
+    const angle=Math.atan2(endY-startY,endX-startX);
+    const alpha=.48*Math.min(1,age/2.5)*Math.min(1,(travelFrames-age)/4);
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.rotate(angle);
+    // Manga/parte superior do braço, cotovelo, antebraço e mão conectados.
+    R(-29,-10,19,20,'#171827');
+    R(-27,-8,15,6,'#51436b');
+    R(-12,-8,8,16,'#bd8b68');
+    R(-5,-7,18,14,'#bd8b68');
+    R(-3,-6,13,5,'#d9a681');
+    R(11,-8,13,16,'#bd8b68');
+    R(17,-10,8,5,'#d9a681');R(19,-3,8,5,'#d9a681');R(17,4,8,4,'#b77e60');
+    ctx.restore();
+  }
+  // Golpe final: um braço único e mais nítido avança do peito até o alvo.
+  if(attack.t>=157&&attack.t<177){
+    const q=Math.max(0,Math.min(1,(attack.t-157)/9));
+    const ease=q*q*(3-2*q);
+    const x=chestX+(targetX-chestX)*ease;
+    const y=chestY+(targetY-chestY)*ease;
+    const angle=Math.atan2(targetY-chestY,targetX-chestX);
+    const alpha=attack.t<166?0.92:Math.max(0,0.92-(attack.t-166)*.09);
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(angle);
+    R(-33,-13,22,26,'#171827');R(-30,-10,17,7,'#51436b');
+    R(-12,-10,10,20,'#bd8b68');R(-3,-9,22,18,'#bd8b68');
+    R(0,-7,16,6,'#d9a681');R(17,-11,15,22,'#bd8b68');
+    R(23,-13,9,6,'#d9a681');R(25,-4,9,6,'#d9a681');R(23,5,9,5,'#b77e60');
+    ctx.restore();
+  }
+}
+
+function drawTojiAfterimages(){
+  if(activeCharacter!=='toji'||!tojiAfterimages.length)return;
+  const savedX=worldX,savedYOffset=player.yOffset,savedAnchors=handAnchors;
+  for(const ghost of tojiAfterimages){
+    const alpha=Math.max(0,ghost.life/ghost.max)*.34;
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    // A silhueta é desenhada com o próprio modelo do personagem em posições anteriores.
+    worldX=ghost.x;player.yOffset=ghost.yOffset;
+    const oldFacing=facing;facing=ghost.dir;
+    drawPlayer();
+    facing=oldFacing;
+    ctx.restore();
+  }
+  worldX=savedX;player.yOffset=savedYOffset;handAnchors=savedAnchors;
+  // Riscos pretos alongados atrás da direção do deslocamento.
+  const sx=worldX-cameraX+31, sy=floorY-player.yOffset-48;
+  const trailDir=tojiAfterimages[tojiAfterimages.length-1].dir;
+  ctx.save();ctx.lineCap='square';
+  for(let i=0;i<5;i++){
+    const a=.23-i*.032;ctx.globalAlpha=Math.max(0,a);
+    ctx.strokeStyle=i%2?'#171717':'#050505';ctx.lineWidth=i%2?2:3;
+    const yy=sy-25+i*13;
+    ctx.beginPath();ctx.moveTo(sx-trailDir*(18+i*5),yy);
+    ctx.lineTo(sx-trailDir*(48+i*10),yy+(i-2)*1.5);ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw(){
+  // Garante que nenhum transform residual de um efeito anterior contamine o próximo frame.
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  let barrageShade=0;
+  if(impactZoom.strength>0.001){
+    // Zoom suave e contínuo: durante o hit-stop a câmera continua aproximando,
+    // enquanto jogador, inimigo e animações permanecem congelados no contato.
+    const zoom=1+(impactZoom.charged?0.38:0.30)*impactZoom.strength;
+    const focusX=impactZoom.x-cameraX;
+    const focusY=impactZoom.y;
+    renderCamera={zoom,focusX,focusY};
+    // Mantém o ponto de impacto no centro da tela enquanto aproxima,
+    // sem deslocar a câmera para cima ou aplicar offsets duplicados.
+    ctx.translate(480,270);
+    ctx.scale(zoom,zoom);
+    ctx.translate(-focusX,-focusY);
+    // Tremor começa somente depois da pausa, junto da explosão e do lançamento.
+    if(impactShakeFrames>0){
+      const strength=Math.min(impactZoom.charged?10:8,impactShakeFrames*(impactZoom.charged?0.50:0.42));
+      const sx=Math.sin(impactShakeFrames*2.7)*strength;
+      const sy=Math.cos(impactShakeFrames*3.4)*strength*0.62;
+      ctx.translate(sx,sy);
+    }
+  }else if(attack&&attack.type==='tojiThrow'){
+    const progress=attack.charging?Math.min(1,attack.t/72):Math.max(0,1-attack.t/13);
+    const eased=progress*progress*(3-2*progress);
+    const zoom=1+0.20*eased;
+    const focusX=worldX-cameraX+31;
+    renderCamera={zoom,focusX,focusY:270};
+    ctx.translate(480,270);ctx.scale(zoom,zoom);ctx.translate(-focusX,-270);
+  }else if(attack&&attack.type==='barrage'){
+    renderCamera={zoom:1,focusX:480,focusY:270};
+    const t=attack.t;
+    // Zoom da tela inteira, com foco no espaço entre o peito e o alvo.
+    // A aproximação permanece estável durante a barragem e ganha força no final.
+    const inP=Math.max(0,Math.min(1,t/16));
+    const outP=Math.max(0,Math.min(1,(190-t)/26));
+    const smoothIn=inP*inP*(3-2*inP);
+    const smoothOut=outP*outP*(3-2*outP);
+    const finish=Math.max(0,Math.min(1,(t-157)/18));
+    const zoom=1+0.105*Math.min(smoothIn,smoothOut)+0.065*finish;
+    const playerScreen=worldX-cameraX+31;
+    const targetScreen=attack.targetLocked?dummy.x-cameraX+27:playerScreen+230*facing;
+    // O ponto focal é calculado em coordenadas da tela e limitado para
+    // impedir que o enquadramento salte quando o alvo está à esquerda.
+    const focusX=Math.max(150,Math.min(810,(playerScreen+targetScreen)/2));
+    ctx.translate(480,270);
+    ctx.scale(zoom,zoom);
+    ctx.translate(-focusX,-270);
+    barrageShade=.105*finish;
+  }else{
+    renderCamera={zoom:1,focusX:480,focusY:270};
+  }
+  drawWorld();
+  if(state==='playing'||state==='paused'){
+    drawGroundWeapons();
+    drawBullets();
+    drawDummy();
+    drawTojiEmbedded();
+    drawTojiFlyingShard();
+    drawTojiGroundShard();
+    drawTojiAfterimages();
+    drawPlayer();
+    drawTojiSword();
+    drawHeldPistol();
+    drawBarrageAfterimages();
+    spawnDivergentFlames();
+    drawImpactSmoke();
+    drawParticles();
+    drawBlackFlashEffects();
+  }
+  ctx.restore();
+  // Escurecimento sutil aplicado à tela, não aos sprites individualmente.
+  if(barrageShade>0){
+    ctx.save();ctx.globalAlpha=barrageShade;ctx.fillStyle='#101018';ctx.fillRect(0,0,960,540);ctx.restore();
+  }
+}
+function loop(t){
+ const dt=Math.min((t-last)/16.67||1,2);last=t;
+ if(hitStopFrames>0){
+   // Hit-stop só paralisa a simulação dos personagens e do mundo. A câmera
+   // continua fazendo um zoom lento até o enquadramento do contato.
+   hitStopFrames=Math.max(0,hitStopFrames-dt);
+   impactZoom.strength=Math.min(1,impactZoom.strength+dt/30);
+   draw();requestAnimationFrame(loop);return;
+ }
+ // A pausa dramática acontece antes do impacto. Só quando ela termina
+ // aplicamos dano, explosão, lançamento do inimigo, zoom e tremor juntos.
+ if(pendingTojiImpact){
+   const p=pendingTojiImpact;pendingTojiImpact=null;
+   dummy.hp=Math.max(0,dummy.hp-(p.damage??15));dummy.flash=10;dummy.stun=8;
+   dummy.stun=0;dummy.vx=p.facing*(p.knockback??17);dummy.vy=0;
+   burst(p.x,p.y);
+   spawnImpactSmoke(p.x,p.smokeY,p.charged);
+   for(let i=0;i<16;i++){
+     const a=(Math.PI*2*i/16)+(Math.random()-.5)*.3,sp=2.4+(i%4)*.8;
+     particles.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-0.5,s:3+(i%2),life:16+(i%5),c:i%2?'#f4b1a0':'#fff0d0'});
+   }
+   impactZoom={life:42,x:p.x,y:p.y,strength:1,charged:p.charged};
+   impactShakeFrames=p.charged?42:34;
+ }
+ impactShakeFrames=Math.max(0,impactShakeFrames-dt);
+ // O zoom do impacto dura pouco e desaparece suavemente, sem ficar preso.
+ if(impactZoom.life>0){
+   impactZoom.life=Math.max(0,impactZoom.life-dt);
+   impactZoom.strength=impactZoom.life/42;
+   if(impactZoom.life===0)impactZoom.strength=0;
+ }
+ if(state==='playing'){
+  {
+   // Duração e recarga da passiva (contagem em frames de 60 FPS).
+   kickCooldown=Math.max(0,kickCooldown-dt);
+   tojiZCooldown=Math.max(0,tojiZCooldown-dt);
+   tojiXCooldown=Math.max(0,tojiXCooldown-dt);
+   punchCooldown=Math.max(0,punchCooldown-dt);
+   soruCooldown=Math.max(0,soruCooldown-dt);
+   if(soru){
+     soru.t+=dt;
+     const pulseTimes=[2,9,16,23,30];
+     while(soru.nextPulse<pulseTimes.length&&soru.t>=pulseTimes[soru.nextPulse]){
+       const oldX=worldX+player.w/2,oldY=floorY-player.yOffset-65;
+       tojiAfterimages.push({x:worldX,yOffset:player.yOffset,dir:soru.dir,life:18,max:18});
+       soruBurst(oldX,oldY,soru.dir);
+       worldX+=soru.dir*66;
+       const newX=worldX+player.w/2;
+       soruBurst(newX,floorY-player.yOffset-65,-soru.dir);
+       soru.nextPulse++;
+     }
+     if(soru.t>=38)soru=null;
+   }
+   if(chargedPunchHeld&&!attack&&player.onGround)chargedPunchCharge=Math.min(60,chargedPunchCharge+dt);
+   barrageCooldown=Math.max(0,barrageCooldown-dt);
+   if(divergentActive){
+     divergentTimer=Math.max(0,divergentTimer-dt);
+     if(divergentTimer<=0){divergentActive=false;divergentCooldown=600;}
+     // As chamas são criadas no draw(), a partir das coordenadas reais das mãos.
+   }else if(divergentCooldown>0){divergentCooldown=Math.max(0,divergentCooldown-dt);}
+   if(attack){
+    attack.t+=dt;
+    if(attack.type==='tojiBreak'){
+      // Ele tensiona o bastão como se fosse uma corda e puxa as mãos em sentidos opostos.
+      if(attack.t>=16&&!attack.snapped){
+        attack.snapped=true;tojiBroken=true;
+        tojiGroundShard={x:worldX+player.w/2+(attack.facing??facing)*54,y:floorY-3};
+        for(let i=0;i<9;i++)particles.push({x:worldX+31+(Math.random()-.5)*30,y:floorY-player.yOffset-72,vx:(Math.random()-.5)*5,vy:-Math.random()*3-1,s:2+Math.floor(Math.random()*3),life:12+Math.random()*8,c:'#f3c36b'});
+      }
+      // Duas passadas completas de uma metade sobre a outra; faíscas no contato.
+      if(((attack.t>=52&&attack.t<76)||(attack.t>=104&&attack.t<128))&&Math.floor(attack.t)%4===0){
+        for(let i=0;i<9;i++)particles.push({x:worldX+31+(Math.random()-.5)*12,y:floorY-player.yOffset-player.h+54+(Math.random()-.5)*10,vx:(attack.facing??facing)*(1+Math.random()*3),vy:-Math.random()*3,s:2,life:9+Math.random()*5,c:'#ffe28a'});
+      }
+      if(attack.t>=150){tojiSharpened=true;attack=null;}
+    }else if(attack.type==='tojiThrow'){
+      if(attack.charging){attack.t=Math.min(72,attack.t);}
+      else if(attack.t>=13&&!attack.launched){
+        attack.launched=true;tojiShardsLaunched++;
+        const tx=dummy.x+27,ty=floorY-dummy.yOffset-72;
+        tojiEmbedded.push({x:tx-7,y:ty+8,offsetX:tx-(dummy.x+27),offsetY:ty-(floorY-dummy.yOffset-72)+8,angle:((attack.facing??facing)>0?-.18:Math.PI+.18),life:300});
+        if(dummy.hp>0){dummy.hp=Math.max(0,dummy.hp-18);dummy.flash=12;dummy.stun=8;dummy.vx=(attack.facing??facing)*18;}
+        impactZoom={life:0,x:tx,y:ty,strength:0};
+      }
+      if(!attack.charging&&attack.t>=25)attack=null;
+    }else if(attack.type==='tojiSlam'){
+      // O bastão sobe, desce com força e atinge o chão; o efeito ocorre uma vez.
+      const f=attack.facing??facing;
+      const atinge=(px,alcance,dano,forca)=>{
+        if(dummy.hp>0&&Math.abs((dummy.x+27)-px)<=alcance){
+          dummy.hp=Math.max(0,dummy.hp-dano);dummy.flash=14;dummy.stun=14;
+          dummy.vx=f*forca;dummy.vy=-5;
+        }
+      };
+      if(attack.t>=27&&!attack.hit){
+        attack.hit=true;attack.booms=0;
+        attack.origem=worldX+player.w/2+f*55;
+        spawnExplosao(attack.origem,floorY-2,.6);
+        atinge(attack.origem,80,13,5);
+        impactShakeFrames=18;
+      }
+      // quatro explosões, uma a cada 6 quadros, cada vez mais longe
+      if(attack.hit&&attack.booms<4&&attack.t>=33+attack.booms*6){
+        const px=attack.origem+f*85*(attack.booms+1);
+        spawnExplosao(px,floorY-2,1);
+        atinge(px,55,10,14);
+        impactShakeFrames=16;attack.booms++;
+      }
+      if(attack.t>=64){attack=null;}
+    }else if(attack.type==='tojiStaff'){
+      if(attack.charging){
+        // Segurar Z aumenta gradualmente o agachamento, até o limite de carga.
+        attack.t=Math.min(72,attack.t);
+      }else{
+      // Ao soltar Z, termina a preparação e dispara a estocada.
+      if(attack.t>=9&&attack.t<10&&!attack.lungeDone){punchDashVelocity=(attack.facing??-facing)*58;tojiLungeTimer=28;if(attack.type==='tojiPowerPunch')tojiLungeTimer=48;attack.lungeDone=true;}
+      // Colisão por varredura: considera todo o trajeto percorrido no impulso,
+      // não apenas a posição do personagem em um único frame. Assim a alta
+      // velocidade não faz o bastão atravessar o inimigo sem registrar o acerto.
+      if(attack.t>=11&&attack.t<=29&&!attack.hit){
+        const startCenter=(attack.startX??worldX)+player.w/2;
+        const attackFacing=attack.facing??-facing;
+        const traveled=(worldX+player.w/2-startCenter)*attackFacing;
+        const targetDistance=(dummy.x+27-startCenter)*attackFacing;
+        const sweptReach=Math.max(0,traveled)+155;
+        const crossed=targetDistance>=-55&&targetDistance<=sweptReach;
+        if(dummy.hp>0&&crossed){
+          attack.hit=true;
+          // O avanço termina exatamente no contato: o jogador fica parado.
+          // Depois da pausa, somente o boneco inimigo recebe o impulso.
+          punchDashVelocity=0;tojiLungeTimer=0;moveVelocity=0;kickDashVelocity=0;playerKnock=0;
+          // Congela primeiro no contato, sem fumaça ou lançamento ainda.
+          // O impacto visual e físico será disparado após a pausa.
+          pendingTojiImpact={x:dummy.x+27,y:floorY-dummy.yOffset-72,smokeY:floorY-dummy.yOffset-25,facing:attackFacing,damage:attack.damage??15,knockback:attack.knockback??17,charged:!!attack.charged};
+          impactZoom={life:0,x:dummy.x+27,y:floorY-dummy.yOffset-72,strength:0};
+          hitStopFrames=30;
+        }
+      }
+      if(attack.t>=35){
+        // Não deixa nenhuma inércia residual mover o jogador ao terminar a estocada.
+        punchDashVelocity=0;tojiLungeTimer=0;moveVelocity=0;kickDashVelocity=0;playerKnock=0;
+        attack=null;kickCooldown=138;
+      }
+      }
+    }else if(attack.type==='barrage'){
+      // A habilidade dura 3 segundos. Dez impactos leves somam 10 de dano;
+      // o golpe final soma 4, totalizando 14 antes de um possível crítico.
+      const barrageTimes=[7,15,23,31,39,47,55,63,71,79,87,95,103,111,119,127,135,143];
+      const targetInRange=attack.targetLocked;
+      if(targetInRange&&dummy.hp>0&&!attack.finisherDone){dummy.stun=0;}
+      for(let i=0;i<barrageTimes.length;i++){
+        if(!attack.hits[i]&&attack.t>=barrageTimes[i]){
+          attack.hits[i]=true;
+          if(targetInRange&&dummy.hp>0){
+            dummy.hp=Math.max(0,dummy.hp-1);dummy.flash=3;dummy.stun=0;
+            if(dummy.hp<=0){
+              // O alvo morreu: interrompe a barragem neste mesmo impacto.
+              barrageCooldown=138; // A recarga começa quando a barragem é interrompida.
+              attack=null;
+              break;
+            }
+            // Cada soco empurra o alvo um pouco, mantendo-o dentro da sequência.
+            const gap=facing>0 ? dummy.x-(worldX+player.w) : worldX-(dummy.x+54);
+            const desiredGap=158;
+            if(gap<desiredGap){
+              // Cada impacto desloca pouco; a barragem não deve lançar o NPC para longe.
+              const nudge=Math.min(gap<112?2.4:1.45,desiredGap-gap);
+              dummy.x+=facing*nudge;
+              dummy.vx=facing*.28;
+            }
+            burst(dummy.x+27,floorY-72);
+          }
+        }
+      }
+      if(attack&&!attack.finisherDone&&attack.t>=164){
+        attack.finisherDone=true;
+        if(targetInRange&&dummy.hp>0){
+          let finalDamage=4;
+          let finalBlackFlash=false;
+          // O Black Flash do golpe final só pode ocorrer com Punhos Divergentes ativo.
+          if(divergentActive&&Math.random()<0.65){
+            finalBlackFlash=true;
+            finalDamage*=2.5;
+            spawnBlackFlash(dummy.x+27,floorY-72);
+          }
+          dummy.hp=Math.max(0,dummy.hp-finalDamage);dummy.flash=12;dummy.stun=0;dummy.vx=facing*13.5;
+          if(!finalBlackFlash)blueImpactBurst(dummy.x+27,floorY-72);
+        }
+      }
+      if(attack&&attack.t>=190){
+        attack=null;
+        barrageCooldown=138; // 2,3 s completos após terminar a animação.
+      }
+    }else{
+    // Golpes no chão e variantes aéreas.
+    const isKick=attack.type==='kick'||attack.type==='downkick';
+    const isPunch=attack.type==='punch'||attack.type==='uppercut'||attack.type==='chargedpunch'||attack.type==='tojiPowerPunch';
+    if(isPunch&&attack.t>=(attack.type==='tojiPowerPunch'?9:attack.type==='chargedpunch'?3:2)&&attack.t<(attack.type==='tojiPowerPunch'?10:attack.type==='chargedpunch'?4:3)&&!attack.lungeDone){const punchDir=attack.type==='tojiPowerPunch'?(attack.facing??-facing):facing;punchDashVelocity=punchDir*(attack.type==='tojiPowerPunch'?36:attack.type==='uppercut'?4.2:attack.type==='chargedpunch'?13.5:5.2);attack.lungeDone=true;}
+    if(attack.type==='uppercut'&&attack.t>=3&&!attack.uppercutHop){player.vy=Math.max(player.vy,8.0);player.onGround=false;attack.uppercutHop=true;}
+    if(attack.type==='kick'){
+      if(attack.startedGrounded&&attack.t>=3&&attack.t<4&&!attack.hop){player.vy=Math.max(player.vy,3.4);player.onGround=false;attack.hop=true;}
+      // O chute normal também funciona no ar e mantém o avanço horizontal.
+      if(attack.t>=6&&attack.t<14)kickDashVelocity=facing*17.5;
+      if(attack.t>=14&&attack.t<23)kickDashVelocity=facing*11.5;
+    }
+    // Chute aéreo: o jogador permanece no lugar; somente o alvo recebe o impulso.
+    const charged=attack.type==='chargedpunch';
+    // O chute tem uma janela de contato maior e uma checagem por distância
+    // relativa ao centro do jogador. Isso evita que o avanço rápido atravesse
+    // o boneco entre dois frames e faça o golpe passar sem registrar acerto.
+    const hitStart=isKick?7:charged?7:attack.type==='tojiPowerPunch'?10:2, hitEnd=isKick?26:charged?11:attack.type==='tojiPowerPunch'?16:8;
+    if(!attack.hit&&attack.t>=hitStart&&attack.t<=hitEnd){
+      const playerCenter=worldX+player.w/2;
+      const targetCenter=dummy.x+27;
+      const attackFacing=attack.type==='tojiPowerPunch'?(attack.facing??-facing):facing;
+      const forwardDistance=(targetCenter-playerCenter)*attackFacing;
+      const inRange=isKick
+        ?(forwardDistance>=-48&&forwardDistance<=185)
+        :(attackFacing>0
+          ?(worldX+(charged?132:108)>=dummy.x-18&&worldX+player.w<=dummy.x+58)
+          :(worldX-(charged?132:108)<=dummy.x+58&&worldX>=dummy.x-18));
+      if(inRange){
+        attack.hit=true;dummy.stun=5;dummy.flash=8;
+        const special=attack.type==='uppercut'||attack.type==='downkick';
+        const initialDamage=isKick?10:charged?12:attack.type==='tojiPowerPunch'?19:7;
+        const blackFlashChance=attack.type==='punch'?0.45:attack.type==='chargedpunch'?0.55:0;
+        const normalPunchBlackFlash=divergentActive&&Math.random()<blackFlashChance;
+        if(normalPunchBlackFlash){
+          attack.blackFlash=true;
+          spawnBlackFlash(dummy.x+27,floorY-dummy.yOffset-72);
+        }
+        dummy.hp=Math.max(0,dummy.hp-initialDamage*(normalPunchBlackFlash?2.5:1));
+        dummy.vx=(attack.type==='tojiPowerPunch'?(attack.facing??-facing):facing)*(attack.type==='tojiPowerPunch'?24:attack.type==='chargedpunch'?13.5:attack.type==='punch'?10.5:attack.type==='uppercut'?5.5:attack.type==='downkick'?13.5:9.2);
+        if(attack.type==='uppercut'){
+          dummy.vy=10.5;dummy.yOffset=Math.max(dummy.yOffset,8);dummy.stun=12;
+        }
+        if(attack.type==='downkick'){
+          // O chute aéreo afasta o NPC; não lança o alvo contra o chão.
+          dummy.vy=0;dummy.stun=8;dummy.vx=facing*14.5;
+        }
+        if(attack.type==='punch'||attack.type==='uppercut'||attack.type==='tojiPowerPunch'){
+          playerKnock=-facing*1.2;
+          if(divergentActive){attack.divergentPending=true;attack.divergentAt=attack.t+5;}
+        }
+        burst(dummy.x+27,floorY-dummy.yOffset-72);
+      }
+    }
+    if((attack.type==='punch'||attack.type==='uppercut'||attack.type==='tojiPowerPunch')&&attack.divergentPending&&attack.t>=attack.divergentAt){
+      attack.divergentPending=false;
+      if(dummy.hp>0){dummy.hp=Math.max(0,dummy.hp-3.5);dummy.flash=7;dummy.stun=3;dummy.vx=facing*7.5;burst(dummy.x+27,floorY-dummy.yOffset-72);}
+    }
+    const duration=attack.type==='tojiPowerPunch'?30:attack.type==='tojiSlam'?64:attack.type==='downkick'?28:attack.type==='uppercut'?25:attack.type==='kick'?34:attack.type==='chargedpunch'?24:16;
+    if(attack.t>duration)attack=null;
+    }
+   }
+   // Movimento do jogador continua com inércia mesmo durante o avanço do chute.
+   // Ao soltar a direção, há uma derrapagem curta; o impulso do chute também
+   // permanece por alguns instantes e perde velocidade gradualmente.
+   let dir=soru?soru.dir:(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+   const sprint=sprintToggle;
+   if(dir)ladoReal=dir;
+   if(attack&&attack.type==='tojiStaff')moveVelocity=0;
+   if(dir && !attack){
+    facing=(activeCharacter==='toji'?-dir:dir);
+    const target=dir*(activeCharacter==='toji'?(soru?15.5:(sprint?10.8:6.3)):(sprint?7.2:4.1));
+    moveVelocity+=(target-moveVelocity)*Math.min(1,(Math.sign(moveVelocity)!==dir?.48:(sprint?.24:.30))*dt);
+   }else if(!dir){moveVelocity*=Math.pow(.82,dt);}
+   if(Math.abs(moveVelocity)<.08)moveVelocity=0;
+   worldX+=(moveVelocity+kickDashVelocity+punchDashVelocity)*dt;
+   if(Math.abs(moveVelocity)>.15||Math.abs(kickDashVelocity)>.2||Math.abs(punchDashVelocity)>.2)walkTime+=(sprint?.29:.16)*dt;
+   kickDashVelocity*=Math.pow(.91,dt);
+   if(Math.abs(kickDashVelocity)<.12)kickDashVelocity=0;
+   if(tojiLungeTimer>0){tojiLungeTimer=Math.max(0,tojiLungeTimer-dt);punchDashVelocity*=Math.pow(.965,dt);}
+   else punchDashVelocity*=Math.pow(.84,dt);
+   if(Math.abs(punchDashVelocity)<.12){punchDashVelocity=0;tojiLungeTimer=0;}
+   if(playerKnock){worldX+=playerKnock*dt;playerKnock*=Math.pow(.78,dt);if(Math.abs(playerKnock)<.12)playerKnock=0;}
+   const minPlayerX=70,maxPlayerX=worldWidth-player.w-70;
+   if(worldX<=minPlayerX){worldX=minPlayerX;if(moveVelocity<0)moveVelocity=0;if(kickDashVelocity<0)kickDashVelocity=0;if(playerKnock<0)playerKnock=0;}
+   if(worldX>=maxPlayerX){worldX=maxPlayerX;if(moveVelocity>0)moveVelocity=0;if(kickDashVelocity>0)kickDashVelocity=0;if(playerKnock>0)playerKnock=0;}
+   if(!player.onGround){player.vy-=.48*dt;player.yOffset+=player.vy*dt;if(player.yOffset<=0){player.yOffset=0;player.vy=0;player.onGround=true;}}
+   if(dummy.stun>0) dummy.stun=Math.max(0,dummy.stun-dt);
+   else {dummy.x+=dummy.vx*dt;dummy.vx*=Math.pow(.91,dt);if(Math.abs(dummy.vx)<.15)dummy.vx=0;}
+   if(dummy.yOffset>0||dummy.vy!==0){dummy.vy-=.48*dt;dummy.yOffset+=dummy.vy*dt;if(dummy.yOffset<=0){dummy.yOffset=0;dummy.vy=0;}}
+   // O boneco de treino vive no mundo, não na tela: só respeita os limites
+   // físicos do mapa, como o jogador, e pode sair da câmera sem desaparecer.
+   const dummyMin=70, dummyMax=worldWidth-70;
+   if(dummy.x<dummyMin){dummy.x=dummyMin;dummy.vx=0;}
+   if(dummy.x>dummyMax){dummy.x=dummyMax;dummy.vx=0;}
+   updateWeaponSystem(dt);
+   if(dummy.flash>0)dummy.flash=Math.max(0,dummy.flash-dt);
+   if(dummy.hp<=0){dummy.respawn+=dt;if(dummy.respawn>55){dummy.x=dummyStartX;dummy.vx=0;dummy.vy=0;dummy.yOffset=0;dummy.stun=0;dummy.flash=0;dummy.hp=100;dummy.respawn=0;}}
+   for(let i=blackFlashEffects.length-1;i>=0;i--){blackFlashEffects[i].life-=dt;if(blackFlashEffects[i].life<=0)blackFlashEffects.splice(i,1);}
+   for(let i=tojiEmbedded.length-1;i>=0;i--){const blade=tojiEmbedded[i];blade.x=dummy.x+27+(blade.offsetX||0);blade.y=floorY-dummy.yOffset-72+(blade.offsetY||8);blade.life-=dt;if(blade.life<=0)tojiEmbedded.splice(i,1);}
+   for(let i=smokeBursts.length-1;i>=0;i--){const p=smokeBursts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=.025*dt;p.r+=.16*dt;p.life-=dt;if(p.life<=0)smokeBursts.splice(i,1);}
+   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.12*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
+   for(let i=tojiAfterimages.length-1;i>=0;i--){tojiAfterimages[i].life-=dt;if(tojiAfterimages[i].life<=0)tojiAfterimages.splice(i,1);}
+  }
+  cameraX=Math.max(0,Math.min(worldWidth-960,worldX-390));
+
+ }
+ draw();requestAnimationFrame(loop);
+}
+player.yOffset=0;
+requestAnimationFrame(loop);
+function jump(){if(state==='playing'&&player.onGround&&!attack){player.vy=activeCharacter==='toji'?(soru?22.5:14.5):9.2;player.onGround=false;}}
+function kick(){
+ if(state!=='playing'||hasPistol||activeCharacter==='toji'||kickCooldown>0)return;
+ // Z durante o uppercut aéreo converte o golpe em chute parado no ar.
+ if(attack&&attack.type==='uppercut'&&!player.onGround){
+   attack={type:'downkick',t:0,hit:false,startedGrounded:false,variant:true};
+   kickDashVelocity=0;moveVelocity=0;kickCooldown=132;
+   return;
+ }
+ if(attack)return;
+ // Pulo + Z sozinho é o chute frontal normal, com avanço do jogador.
+ attack={type:'kick',t:0,hit:false,hop:false,startedGrounded:player.onGround,aerial:!player.onGround};
+ kickCooldown=132;
+}
+function punch(){if(state==='playing'&&!hasPistol&&activeCharacter!=='toji'&&!attack&&punchCooldown<=0){const aerial=!player.onGround;attack={type:aerial?'uppercut':'punch',t:0,hit:false};punchCooldown=54;}}
+function releaseChargedPunch(){
+ if(!chargedPunchHeld)return;
+ if(hasPistol){chargedPunchHeld=false;chargedPunchCharge=0;return;}
+ chargedPunchHeld=false;
+ if(activeCharacter==='toji'){chargedPunchCharge=0;return;}
+ const charge=chargedPunchCharge;chargedPunchCharge=0;
+ if(state==='playing'&&!attack&&player.onGround&&charge>=3&&punchCooldown<=0){
+   attack={type:'chargedpunch',t:0,hit:false,charge};punchCooldown=78;
+ }else if(state==='playing'&&!attack&&player.onGround&&charge<3&&punchCooldown<=0){
+   attack={type:'punch',t:0,hit:false};punchCooldown=54;
+ }else if(state==='playing'&&!attack&&!player.onGround&&punchCooldown<=0){
+   attack={type:'uppercut',t:0,hit:false};punchCooldown=54;
+ }
+}
+function beginTojiBreak(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||attack||tojiBroken||kickCooldown>0)return;
+ attack={type:'tojiBreak',t:0,facing,snapped:false};tojiShardsLaunched=0;
+ moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+ kickCooldown=150;
+}
+function throwTojiShard(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||!tojiBroken||tojiKnifeAmmo<=0||attack||dummy.hp<=0)return;
+ const targetX=dummy.x+27,targetY=floorY-dummy.yOffset-72;
+ const dir=targetX>worldX+31?1:-1;facing=dir;
+ attack={type:'tojiThrow',t:0,facing:dir,launched:false};
+ tojiKnifeAmmo--;
+ moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+ impactZoom={life:0,x:targetX,y:targetY,strength:0};
+}
+
+function useTojiPowerPunch(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||!tojiBroken||tojiShardsLaunched<2||attack||!player.onGround||punchCooldown>0)return;
+ attack={type:'tojiPowerPunch',t:0,hit:false,lungeDone:false,facing:-facing};
+ moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+ punchCooldown=66;
+}
+function useTojiSlam(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||attack||!player.onGround||tojiXCooldown>0)return;
+ const lado=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+ if(lado)ladoReal=lado;
+ attack={type:'tojiSlam',t:0,hit:false,facing:ladoReal};
+ moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+ tojiXCooldown=180;
+}
+function beginTojiCharge(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||attack)return;
+ if(tojiBroken){
+   if(tojiKnifeAmmo<=0||dummy.hp<=0)return;
+   const targetX=dummy.x+27,dir=targetX>worldX+31?1:-1;facing=dir;
+   attack={type:'tojiThrow',t:0,facing:dir,launched:false,charging:true};
+   moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+   return;
+ }
+ if(tojiZCooldown>0)return;
+ attack={type:'tojiStaff',t:0,hit:false,lungeDone:false,startX:worldX,facing:-facing,charging:true};
+ tojiZCooldown=138;
+ punchDashVelocity=0;moveVelocity=0;kickDashVelocity=0;playerKnock=0;
+}
+function useTojiSoru(){
+ if(state!=='playing'||hasPistol||activeCharacter!=='toji'||attack||soru||soruCooldown>0)return;
+ const inputDir=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+ const dir=inputDir||facing;
+ facing=dir;
+ soru={t:0,nextPulse:0,dir};
+ tojiAfterimages.length=0;
+ soruCooldown=150;
+ // A habilidade não salta sozinha: o jogador decide quando pular.
+ // Enquanto a sequência estiver ativa, jump() aplica o impulso vertical maior.
+ moveVelocity=0;kickDashVelocity=0;punchDashVelocity=0;playerKnock=0;
+ tojiAfterimages.push({x:worldX,yOffset:player.yOffset,dir,life:18,max:18});
+ soruBurst(worldX+player.w/2,floorY-player.yOffset-65,-dir);
+}
+function releaseTojiCharge(){
+ if(hasPistol){if(attack&&(attack.type==='tojiStaff'||attack.type==='tojiThrow'))attack=null;return;}
+ if(attack&&attack.type==='tojiThrow'&&attack.charging){
+   attack.charging=false;attack.t=0;
+   return;
+ }
+ if(!attack||attack.type!=='tojiStaff'||!attack.charging)return;
+ const charge=Math.max(0,Math.min(1,attack.t/72));
+ attack.facing=attack.facing??facing;
+ attack.charging=false;attack.t=0;
+ attack.damage=15+4*charge;
+ attack.knockback=17+17*charge;
+ attack.charged=charge>0.02;
+ tojiZCooldown=138;
+}
+function barrage(){
+ if(state!=='playing'||hasPistol||activeCharacter==='toji'||attack||barrageCooldown>0)return;
+ // Remove chamas antigas das mãos: durante a barragem os braços reais ficam ocultos.
+ for(let i=particles.length-1;i>=0;i--){if(particles[i].flame)particles.splice(i,1);}
+ handAnchors={};
+ const reach=170,front=worldX+facing*reach;
+ const inRange=facing>0?(front>=dummy.x-18&&worldX+player.w<=dummy.x+58):(front<=dummy.x+58&&worldX>=dummy.x-18);
+ attack={type:'barrage',t:0,targetLocked:inRange,hits:Array(18).fill(false),finisherDone:false};
+ if(inRange){
+   // Se começou colado demais, os primeiros impactos corrigem gradualmente o espaço.
+   const gap=Math.abs((dummy.x+27)-(worldX+31));
+   attack.closeStart=gap<112;
+   dummy.stun=0;dummy.vx=0;
+ }
+}
+function begin(){attack=null;soru=null;soruCooldown=0;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;kickCooldown=0;punchCooldown=0;barrageCooldown=0;tojiZCooldown=0;tojiXCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;weaponSpawnTimer=2400;worldX=260;cameraX=0;state='playing';start.style.display='none';pauseBtn.style.display='block';document.getElementById('lifeHud').style.display='block';}
+function pause(){if(state!=='playing')return;state='paused';pausePanel.style.display='flex';}
+function resume(){if(state!=='paused')return;state='playing';pausePanel.style.display='none';}
+function goMenu(){attack=null;soru=null;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;state='start';pausePanel.style.display='none';pauseBtn.style.display='none';document.getElementById('lifeHud').style.display='none';divergentActive=false;divergentTimer=0;divergentCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;start.style.display='flex';}
+function showChars(){charPanel.style.display='flex';if(state==='start')start.style.display='none';}
+function hideChars(){charPanel.style.display='none';if(state==='start')start.style.display='flex';}
+
+// Multiplayer: interface de salas e códigos. A conexão entre computadores
+// exige um servidor online, que ainda não faz parte deste arquivo HTML.
+const mpPanel=document.getElementById('multiplayerPanel');
+const mpChoice=document.getElementById('mpChoice');
+const mpLobby=document.getElementById('mpLobby');
+const mpJoinBox=document.getElementById('mpJoinBox');
+let mpCurrentCode='';
+function mpNewCode(){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code='';
+  for(let i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+function mpShowChoice(){
+  mpChoice.style.display='flex';
+  mpLobby.style.display='none';
+  mpJoinBox.style.display='none';
+}
+function mpOpen(){
+  start.style.display='none';
+  charPanel.style.display='none';
+  pausePanel.style.display='none';
+  mpPanel.style.display='flex';
+  mpShowChoice();
+}
+function mpClose(){
+  mpPanel.style.display='none';
+  start.style.display='flex';
+}
+document.getElementById('multiplayer').addEventListener('click',mpOpen);
+document.getElementById('mpMainBack').addEventListener('click',mpClose);
+document.getElementById('createRoom').addEventListener('click',()=>{
+  mpCurrentCode=mpNewCode();
+  document.getElementById('mpCode').textContent=mpCurrentCode;
+  document.getElementById('mpPlayers').innerHTML=
+    '<div class="mpPlayer">1. VOCÊ — ANFITRIÃO</div>'+
+    '<div class="mpEmpty">Aguardando outros jogadores…</div>';
+  document.getElementById('mpCount').textContent='1';
+  document.getElementById('mpLobbyNotice').textContent=
+    'Código criado. O compartilhamento e a entrada de outros jogadores precisam do servidor multiplayer online.';
+  mpChoice.style.display='none';
+  mpJoinBox.style.display='none';
+  mpLobby.style.display='flex';
+});
+document.getElementById('openJoin').addEventListener('click',()=>{
+  mpChoice.style.display='none';
+  mpLobby.style.display='none';
+  mpJoinBox.style.display='flex';
+  document.getElementById('mpCodeInput').value='';
+  document.getElementById('mpJoinNotice').textContent='Digite o código de seis caracteres da sala.';
+});
+document.getElementById('joinBack').addEventListener('click',mpShowChoice);
+document.getElementById('lobbyBack').addEventListener('click',mpShowChoice);
+document.getElementById('mpCodeInput').addEventListener('input',e=>{
+  e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+});
+document.getElementById('joinRoom').addEventListener('click',()=>{
+  const code=document.getElementById('mpCodeInput').value.trim();
+  const notice=document.getElementById('mpJoinNotice');
+  notice.textContent=code.length!==6
+    ?'O código precisa ter seis caracteres.'
+    :'Não foi possível conectar: o servidor multiplayer online ainda precisa ser configurado.';
+});
+document.getElementById('lobbyPlay').addEventListener('click',()=>{
+  mpPanel.style.display='none';
+  begin();
+});
+
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='playing'&&activeCharacter==='toji'&&!hasPistol&&tojiBroken){if(attack&&attack.type==='tojiThrow'&&attack.charging)releaseTojiCharge();else throwTojiShard();}else firePistol();});
+document.getElementById('play').onclick=begin;
+pauseBtn.onclick=pause;
+document.getElementById('resume').onclick=resume;
+document.getElementById('mainMenu').onclick=goMenu;
+document.getElementById('characters').onclick=showChars;
+document.getElementById('back').onclick=hideChars;
+function refreshCharacterCards(){
+ const divergent=document.getElementById('selectDivergent'),toji=document.getElementById('selectToji');
+ divergent.classList.toggle('selected',activeCharacter==='divergent');
+ toji.classList.toggle('selected',activeCharacter==='toji');
+
+}
+document.getElementById('selectDivergent').onclick=()=>{activeCharacter='divergent';attack=null;soru=null;tojiAfterimages.length=0;chargedPunchHeld=false;refreshCharacterCards();};
+document.getElementById('selectToji').onclick=()=>{activeCharacter='toji';attack=null;soru=null;tojiAfterimages.length=0;pendingTojiImpact=null;hitStopFrames=0;chargedPunchHeld=false;divergentActive=false;refreshCharacterCards();};
+document.addEventListener('keydown',e=>{
+ // Usa o código físico da tecla, evitando diferenças entre maiúsculas/minúsculas.
+ keys[e.code]=true;
+ keys[e.key]=true;
+ if(['ArrowLeft','ArrowRight','ArrowUp',' ','Shift'].includes(e.key))e.preventDefault();
+ if(!e.repeat&&(e.code==='ShiftLeft'||e.code==='ShiftRight')){if(state==='playing')sprintToggle=!sprintToggle;}
+ if(!e.repeat&&(e.code==='Space'||e.code==='KeyW'||e.key==='ArrowUp'))jump();
+ if(!e.repeat&&e.code==='KeyZ'&&!hasPistol){
+   if(activeCharacter==='toji'){
+     // Com a arma intacta, Z prepara e dispara a estocada com avanço.
+     // Depois de quebrar a arma com C, Z passa a executar o soco avançado.
+     if(tojiBroken)useTojiPowerPunch();
+     else beginTojiCharge();
+   }else kick();
+ }
+ if(!e.repeat&&e.code==='KeyX'&&!hasPistol&&activeCharacter==='toji')useTojiSlam();
+ if(!e.repeat&&e.code==='KeyC'&&!hasPistol&&activeCharacter==='toji')beginTojiBreak();
+ if(!e.repeat&&e.code==='KeyX'&&!hasPistol&&activeCharacter!=='toji'&&state==='playing'&&!attack&&punchCooldown<=0){if(player.onGround){chargedPunchHeld=true;chargedPunchCharge=0;}else punch();}
+ if(!e.repeat&&e.code==='KeyC'&&!hasPistol&&activeCharacter!=='toji')barrage();
+ if(!e.repeat&&e.code==='KeyE'&&state==='playing'&&!hasPistol){
+   if(activeCharacter==='toji')useTojiSoru();
+   else if(!divergentActive&&divergentCooldown<=0){divergentActive=true;divergentTimer=3000;}
+ }
+});
+document.addEventListener('keyup',e=>{
+ if(e.code==='KeyX')releaseChargedPunch();
+ if(e.code==='KeyZ'&&activeCharacter==='toji')releaseTojiCharge();
+ keys[e.code]=false;
+ keys[e.key]=false;
+});
+// Alguns navegadores não enviam keyup se a janela perde o foco durante uma combinação.
+function clearPressedKeys(){
+ if(activeCharacter==='toji')releaseTojiCharge();
+ keys={};
+ if(chargedPunchHeld)releaseChargedPunch();
+}
+window.addEventListener('blur',clearPressedKeys);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPressedKeys();});
+</script>
+<script>
+// ===== Efeitos extras: Z do Caçador de Feiticeiros e ativação do Punho Divergente =====
+(()=>{
+const fx=[];let antes=performance.now(),dt=1,eraDiv=false,visto=null,tremor=0,rastro=0,relogio=0;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const add=o=>{o.max=o.life;fx.push(o)};
+const anel=(x,y,r,v,life,cor,esp,achat=1)=>add({k:'anel',x,y,r,v,life,cor,esp,achat});
+const risco=(x,y,vx,vy,len,life,cor,esp=3)=>add({k:'risco',x,y,vx,vy,len,life,cor,esp});
+const clarao=(cor,life,forca)=>add({k:'clarao',cor,life,forca});
+const centro=()=>({x:worldX+player.w/2,y:floorY-player.yOffset-68,pe:floorY-player.yOffset-3});
+function raio(x1,y1,x2,y2,cor,esp){
+  ctx.strokeStyle=cor;ctx.lineWidth=esp;ctx.beginPath();ctx.moveTo(x1,y1);
+  for(let i=1;i<6;i++)ctx.lineTo(x1+(x2-x1)*i/6+rnd(-9,9),y1+(y2-y1)*i/6+rnd(-9,9));
+  ctx.lineTo(x2,y2);ctx.stroke();
+}
+function impacto(dir,forte){
+  const x=dummy.x+27,y=floorY-dummy.yOffset-72,n=forte?26:18;
+  anel(x,y,12,13,18,'#ffffff',9);anel(x,y,4,8,24,'#ff4a5c',5);
+  anel(x,floorY-4,20,12,22,'#e8e0cc',5,.22);
+  for(let i=0;i<n;i++){const a=Math.PI*2*i/n,s=rnd(7,17);risco(x,y,Math.cos(a)*s,Math.sin(a)*s,rnd(22,52),rnd(10,18),i%3?'#ffffff':'#ff4a5c',i%3?3:5);}
+  add({k:'corte',x,y,dir,life:16});clarao('#ffffff',7,.45);tremor=16;
+}
+function ativarDivergente(){
+  const c=centro();
+  for(let i=0;i<3;i++)anel(c.x,c.y,10+i*18,11-i*2,24+i*5,i%2?'#a4edff':'#159fff',8-i*2);
+  anel(c.x,c.pe,16,11,28,'#43caff',7,.22);
+  add({k:'pilar',x:c.x,y:c.pe,life:36});
+  for(let i=0;i<70;i++)risco(c.x+rnd(-32,32),c.pe-rnd(0,40),rnd(-2,2),-rnd(4,13),rnd(10,30),rnd(18,38),['#0878ed','#159fff','#43caff','#e8faff'][i%4],rnd(2,6));
+  add({k:'raios',life:40});clarao('#1b8cff',14,.4);tremor=20;
+}
+function atualizar(){
+  relogio+=dt;tremor=Math.max(0,tremor-dt);
+  if(divergentActive&&!eraDiv&&activeCharacter!=='toji')ativarDivergente();
+  eraDiv=divergentActive;
+  const a=attack;
+  if(activeCharacter!=='toji'||!a||(a.type!=='tojiStaff'&&a.type!=='tojiPowerPunch'))return;
+  const c=centro(),dir=a.facing??-facing,soco=a.type==='tojiPowerPunch';
+  const prepara=dt>0&&(a.charging||a.t<9);
+  if(prepara){ // energia sendo puxada para o corpo ou para o punho
+    const carga=soco?a.t/9:Math.min(1,a.t/72),x=soco?c.x-dir*22:c.x;
+    for(let i=0;i<1+carga*3;i++){const g=rnd(0,Math.PI*2),d=rnd(45,95);
+      risco(x+Math.cos(g)*d,c.y+Math.sin(g)*d,-Math.cos(g)*d/11,-Math.sin(g)*d/11,14+carga*18,11,Math.random()<.5?'#ff4a5c':'#ffffff',2+carga*2);}
+    if(relogio>=8){relogio=0;anel(x,c.y,70,-4,13,'#ff4a5c',2+carga*3);anel(c.x,c.pe,18,5+carga*4,18,'#c9bda4',4,.22);}
+  }
+  if(dt>0&&Math.abs(punchDashVelocity)>4){ // avanço
+    for(let i=0;i<5;i++)risco(c.x-dir*rnd(0,40),c.y+rnd(-48,48),-dir*rnd(6,13),0,rnd(45,100),rnd(8,13),i%2?'#ffffff':'#ff4a5c',rnd(2,4));
+    particles.push({x:c.x-dir*20,y:c.pe-4,vx:-dir*rnd(1,5),vy:-rnd(1,4),s:4,life:18,c:'#b8ad98'});
+    rastro+=dt;if(rastro>=3){rastro=0;tojiAfterimages.push({x:worldX,yOffset:player.yOffset,dir,life:14,max:14});}
+  }
+  if(dt>0&&a.t>=9&&visto!==a){visto=a;const px=c.x+dir*30;
+    anel(px,c.y,14,10,16,'#ffffff',6);anel(c.x,c.pe,20,11,20,'#e8e0cc',5,.22);tremor=8;}
+  if(!a.charging&&a.t>=9&&a.t<24){ // lâmina de ar na frente
+    const px=c.x+dir*(soco?55:105);
+    ctx.save();ctx.translate(px-cameraX,c.y);ctx.scale(dir,1);ctx.lineCap='round';
+    [['#ff4a5c',12,46],['#ffffff',5,46],['#ffffff',3,30]].forEach(([cor,esp,r],i)=>{ctx.strokeStyle=cor;ctx.lineWidth=esp;ctx.beginPath();ctx.arc(-i*9,0,r,-1.15,1.15);ctx.stroke();});
+    ctx.restore();
+  }
+  if(a.hit&&!a.fxAcerto){a.fxAcerto=true;impacto(dir,soco||a.charged);}
+}
+function desenhar(){
+  atualizar();socos();
+  ctx.save();ctx.lineCap='round';
+  for(let i=fx.length-1;i>=0;i--){
+    const p=fx[i],q=Math.max(0,p.life/p.max),x=p.x-cameraX;
+    ctx.save();ctx.globalAlpha=q;
+    if(p.k==='anel'){ctx.strokeStyle=p.cor;ctx.lineWidth=Math.max(1,p.esp*q);ctx.beginPath();ctx.ellipse(x,p.y,Math.max(1,p.r),Math.max(1,p.r*p.achat),0,0,Math.PI*2);ctx.stroke();p.r+=p.v*dt;}
+    else if(p.k==='risco'){const m=Math.hypot(p.vx,p.vy)||1;ctx.strokeStyle=p.cor;ctx.lineWidth=p.esp;ctx.beginPath();ctx.moveTo(x,p.y);ctx.lineTo(x-p.vx/m*p.len*q,p.y-p.vy/m*p.len*q);ctx.stroke();p.x+=p.vx*dt;p.y+=p.vy*dt;}
+    else if(p.k==='corte'){ctx.translate(x,p.y);ctx.rotate(-.55*p.dir);const L=40+120*(1-q);for(const [cor,h] of [['#ff4a5c',16],['#ffffff',7]]){ctx.fillStyle=cor;ctx.beginPath();ctx.moveTo(-L,0);ctx.lineTo(0,-h*q);ctx.lineTo(L,0);ctx.lineTo(0,h*q);ctx.fill();}}
+    else if(p.k==='pilar'){const w=30+60*q;ctx.globalAlpha=q*.4;R(x-w/2,p.y-250,w,250,'#159fff');ctx.globalAlpha=q*.6;R(x-w/5,p.y-250,w*.4,250,'#c9f3ff');}
+    else if(p.k==='raios'){const c=centro(),cx=c.x-cameraX;for(let j=0;j<5;j++){const g=rnd(0,Math.PI*2),d=rnd(55,115);raio(cx,c.y,cx+Math.cos(g)*d,c.y+Math.sin(g)*d,j%2?'#e8faff':'#43caff',j%2?2:4);}}
+    else if(p.k==='estrela'){ctx.translate(x,p.y);for(const [cor,m] of [[p.cor,1],['#ffffff',.5]]){ctx.fillStyle=cor;ctx.beginPath();for(let j=0;j<16;j++){const g=Math.PI*j/8,r=p.r*m*(j%2?.35:1)*(1.3-q*.3);ctx.lineTo(Math.cos(g)*r,Math.sin(g)*r);}ctx.fill();}}
+    else{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=q*p.forca;R(0,0,canvas.width,canvas.height,p.cor);}
+    ctx.restore();p.life-=dt;if(p.life<=0)fx.splice(i,1);
+  }
+  ctx.restore();
+}
+// Fogo azul do Punho Divergente: línguas de chama com brilho, núcleo claro e faíscas.
+function lingua(x,y,larg,alt,balanco,cor){
+  ctx.fillStyle=cor;ctx.beginPath();ctx.moveTo(x-larg,y);
+  ctx.quadraticCurveTo(x-larg*1.1,y-alt*.45,x+balanco,y-alt);
+  ctx.quadraticCurveTo(x+larg*1.1,y-alt*.4,x+larg,y);
+  ctx.quadraticCurveTo(x,y+larg*1.3,x-larg,y);ctx.fill();
+}
+spawnDivergentFlames=function(){
+  if((state!=='playing'&&state!=='paused')||!divergentActive||(attack&&attack.type==='barrage'))return;
+  const T=state==='paused'?0:performance.now()/90;
+  Object.values(handAnchors).forEach((h,n)=>{
+    if(!h)return;
+    const x=h.x,y=h.y+3,pulso=1+Math.sin(T*1.7+n)*.1;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    const g=ctx.createRadialGradient(x,y-6,2,x,y-6,34*pulso);
+    g.addColorStop(0,'rgba(60,190,255,.65)');g.addColorStop(1,'rgba(0,70,255,0)');
+    ctx.fillStyle=g;ctx.fillRect(x-36,y-42,72,72);
+    ctx.globalCompositeOperation='source-over';
+    [['#0a4fd6',12,38,.75],['#159fff',9,29,.85],['#6fdcff',6,20,.9],['#effcff',3.5,12,.95]].forEach(([cor,l,a,al],c)=>{
+      ctx.globalAlpha=al;
+      for(let i=-1;i<=1;i++){
+        const onda=Math.sin(T*(1.3+c*.25)+i*2.1+n*3);
+        lingua(x+i*l*.55,y+2,l*(i?.6:1),a*(i?.65:1)*(1+onda*.22),onda*6,cor);
+      }
+    });
+    ctx.globalAlpha=1;
+    if(T&&Math.random()<.18)raio(x,y-4,x+rnd(-24,24),y-rnd(8,34),'#c9f3ff',1.5);
+    ctx.restore();
+    if(state==='playing'&&Math.random()<.55)particles.push({x:x+cameraX+rnd(-9,9),y:y-rnd(4,20),vx:rnd(-.8,.8),vy:-rnd(1,2.8),s:Math.random()<.3?4:2,life:rnd(14,28),c:Math.random()<.5?'#43caff':'#c9f3ff',flame:true});
+  });
+};
+// Socos consecutivos: rastros dos punhos, impacto em cada acerto e final explosivo.
+let barragem=null,acertos=0,fim=false,passo=0;
+function socos(){
+  const a=attack;
+  if(!a||a.type!=='barrage')return;
+  if(barragem!==a){barragem=a;acertos=0;fim=false;}
+  if(dt<=0)return;
+  const c=centro(),cores=divergentActive?['#159fff','#a4edff']:['#ff8a1f','#fff0b0'];
+  const alvoX=a.targetLocked?dummy.x+27:c.x+facing*230,alvoY=floorY-76,dir=alvoX>=c.x?1:-1;
+  passo+=dt;
+  if(a.t<157&&passo>=3){
+    passo=0;
+    for(let i=0;i<2;i++){const y=c.y+rnd(-34,34),vx=(alvoX-c.x)/9;
+      risco(c.x+dir*20,y,vx,(alvoY+rnd(-30,30)-y)/9,rnd(40,75),9,cores[i],rnd(4,8));}
+    risco(c.x-dir*rnd(10,50),c.y+rnd(-55,55),-dir*9,0,rnd(30,65),10,'#ffffff',2);
+    anel(alvoX-dir*18,alvoY+rnd(-36,36),5,4,10,'#ffffff',4);
+  }
+  const feitos=a.hits.filter(Boolean).length;
+  if(feitos>acertos){
+    acertos=feitos;
+    if(a.targetLocked){
+      const x=alvoX+rnd(-20,20),y=alvoY+rnd(-42,36);
+      add({k:'estrela',x,y,r:rnd(18,30),cor:cores[0],life:9});anel(x,y,8,6,12,cores[1],6);
+      for(let i=0;i<8;i++){const g=rnd(0,Math.PI*2),s=rnd(5,11);risco(x,y,Math.cos(g)*s,Math.sin(g)*s,rnd(12,26),rnd(8,14),cores[i%2],3);}
+      tremor=Math.max(tremor,5);
+    }
+  }
+  if(!fim&&a.t>=166){
+    fim=true;
+    add({k:'estrela',x:alvoX,y:alvoY,r:85,cor:cores[0],life:18});
+    anel(alvoX,alvoY,15,14,22,'#ffffff',11);anel(alvoX,alvoY,6,9,28,cores[0],8);anel(alvoX,floorY-4,20,13,26,'#e8e0cc',6,.22);
+    for(let i=0;i<34;i++){const g=Math.PI*2*i/34,s=rnd(8,18);risco(alvoX,alvoY,Math.cos(g)*s,Math.sin(g)*s,rnd(25,65),rnd(12,24),i%3?cores[i%2]:'#ffffff',rnd(2,6));}
+    clarao('#ffffff',9,.55);tremor=20;
+  }
+}
+const mundo=drawWorld;
+drawWorld=function(){
+  const agora=performance.now();dt=state==='paused'?0:Math.min((agora-antes)/16.67,2);antes=agora;
+  if(state!=='playing'&&state!=='paused'){fx.length=0;tremor=0;}
+  if(tremor>0&&dt>0)ctx.translate(rnd(-1,1)*tremor*.45,rnd(-1,1)*tremor*.3);
+  mundo.apply(this,arguments);
+};
+// Corpo e arma tremem enquanto o golpe é carregado.
+let desvio=0;
+const corpo=drawPlayer,arma=drawTojiSword;
+drawPlayer=function(){
+  desvio=activeCharacter==='toji'&&attack&&attack.type==='tojiStaff'&&attack.charging&&state==='playing'?rnd(-2.5,2.5)*Math.min(1,attack.t/72):0;
+  ctx.save();ctx.translate(desvio,0);corpo.apply(this,arguments);ctx.restore();
+};
+drawTojiSword=function(){ctx.save();ctx.translate(desvio,0);arma.apply(this,arguments);ctx.restore();};
+const part=drawParticles;
+drawParticles=function(){part.apply(this,arguments);desenhar();};
+})();
+</script>
+
+</body></html>
