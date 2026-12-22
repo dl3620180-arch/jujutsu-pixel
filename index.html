@@ -18,7 +18,6 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 .menuButton:active{transform:translate(2px,2px);box-shadow:inset 0 0 0 3px #e1dfe0,3px 3px 0 rgba(0,0,0,.55)}
 .playIcon{width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-left:22px solid #171717}
 #pauseButton{display:none;position:absolute;top:10px;right:10px;width:48px;height:48px;border:3px solid #111;background:#777;color:#fff;font:bold 25px monospace;box-shadow:3px 3px #222;cursor:pointer}
-#leaveRoomButton{display:none;position:absolute;top:10px;right:66px;width:48px;height:48px;border:3px solid #111;background:#9b3d3d;color:#fff;font:bold 22px monospace;box-shadow:3px 3px #222;cursor:pointer;z-index:11}
 #mpNotice{display:none;position:absolute;top:58px;left:12px;z-index:12;max-width:min(310px,70%);padding:4px 7px;background:rgba(15,15,18,.72);color:#fff;font:12px 'Courier New',monospace;text-shadow:1px 1px #111;pointer-events:none}
 .panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(20,19,23,.72)}
 .panel .menuButton{height:62px;font-size:19px}
@@ -69,6 +68,10 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 #mobileDirections .dir-btn[data-key="ArrowLeft"]{left:0;bottom:0}
 #mobileDirections .dir-btn[data-key="ArrowRight"]{right:0;bottom:0}
 #mobileDirections .jump-btn{left:50%;top:0;transform:translateX(-50%)}
+#mobileDirections .run-btn{left:0;bottom:calc(100% + 6px)}
+#mobileDirections .run-btn.run-on{background:rgba(229,195,107,.55);border-color:#f1d17c;color:#fff}
+#leaveRoomButton{display:none;background:#9b3d3d;color:#fff}
+#leaveRoomButton:hover{background:#b34848}
 @media (pointer:coarse), (max-width:700px){
  #mobileControls{display:block}
  #gameBox{width:100vw;height:100dvh;max-height:100dvh;aspect-ratio:auto}
@@ -96,6 +99,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button class="menuButton" id="play"><span class="playIcon"></span></button>
   <button class="menuButton" id="characters">PERSONAGENS</button>
   <button class="menuButton" id="multiplayer">MULTIPLAYER</button>
+  <button class="menuButton" id="leaveRoomButton">SAIR DA SALA</button>
 </div>
 <div id="lifeHud" style="display:none;position:absolute;top:12px;left:12px;z-index:3;color:#fff;font:bold 15px 'Courier New',monospace;text-shadow:2px 2px #222;pointer-events:none">
   <span class="life-label">JOGADOR — 100 HP</span>
@@ -103,7 +107,6 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 </div>
 
 <button id="pauseButton" aria-label="Pausar">Ⅱ</button>
-<button id="leaveRoomButton" aria-label="Sair da sala" title="Sair da sala">↩</button>
 <div id="mpNotice" aria-live="polite"></div>
 
 <div id="mobileControls" aria-label="Controles para celular">
@@ -111,6 +114,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button class="touch-btn dir-btn" data-key="ArrowLeft" aria-label="Esquerda">◀</button>
   <button class="touch-btn dir-btn" data-key="ArrowRight" aria-label="Direita">▶</button>
   <button class="touch-btn jump-btn" data-key="Space" aria-label="Pular">▲</button>
+  <button class="touch-btn run-btn" id="runToggle" aria-label="Alternar correr e andar">S</button>
  </div>
  <div id="mobileActions">
   <button class="touch-btn action-z" data-key="KeyZ" aria-label="Habilidade Z">Z</button>
@@ -1091,6 +1095,7 @@ function loop(t){
  }
  if(state==='playing'){
   {
+   mpSyncAlvo();
    // Duração e recarga da passiva (contagem em frames de 60 FPS).
    kickCooldown=Math.max(0,kickCooldown-dt);
    tojiZCooldown=Math.max(0,tojiZCooldown-dt);
@@ -1354,10 +1359,12 @@ function loop(t){
    for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.12*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
    for(let i=tojiAfterimages.length-1;i>=0;i--){tojiAfterimages[i].life-=dt;if(tojiAfterimages[i].life<=0)tojiAfterimages.splice(i,1);}
   }
-  mpCombat();
+  mpSyncAlvo();mpCombat();
+  if(mpFxFila.length){mpSocket?.volatile.emit('fx',mpFxFila);mpFxFila=[];}
   cameraX=Math.max(0,Math.min(worldWidth-960,worldX-390));
 
  }
+ document.getElementById('runToggle').classList.toggle('run-on',sprintToggle);
  requestAnimationFrame(loop);draw();
 }
 player.yOffset=0;
@@ -1486,10 +1493,10 @@ function syncMobileControls(){
  // Menus remain fully clickable with a mouse, including on narrow windows.
  controls.style.visibility=(state==='playing')?'visible':'hidden';
 }
-function begin(){attack=null;soru=null;soruCooldown=0;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;kickCooldown=0;punchCooldown=0;barrageCooldown=0;tojiZCooldown=0;tojiXCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;weaponSpawnTimer=2400;worldX=260;cameraX=0;state='playing';start.style.display='none';pauseBtn.style.display='block';document.getElementById('lifeHud').style.display='block';leaveRoomBtn.style.display=mpInRoom?'block':'none';syncMobileControls();}
+function begin(){attack=null;soru=null;soruCooldown=0;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;kickCooldown=0;punchCooldown=0;barrageCooldown=0;tojiZCooldown=0;tojiXCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;weaponSpawnTimer=2400;worldX=260;cameraX=0;state='playing';start.style.display='none';pauseBtn.style.display='block';document.getElementById('lifeHud').style.display='block';syncMobileControls();}
 function pause(){if(state!=='playing')return;state='paused';pausePanel.style.display='flex';syncMobileControls();}
 function resume(){if(state!=='paused')return;state='playing';pausePanel.style.display='none';syncMobileControls();}
-function goMenu(){if(mpInRoom)mpLeaveRoom();keys={};chargedPunchHeld=false;sprintToggle=false;mpPanel.style.display='none';attack=null;soru=null;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;state='start';pausePanel.style.display='none';pauseBtn.style.display='none';leaveRoomBtn.style.display='none';document.getElementById('lifeHud').style.display='none';divergentActive=false;divergentTimer=0;divergentCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;start.style.display='flex';syncMobileControls();}
+function goMenu(){keys={};chargedPunchHeld=false;sprintToggle=false;mpPanel.style.display='none';attack=null;soru=null;tojiBroken=false;tojiSharpened=false;tojiKnifeAmmo=2;tojiGroundShard=null;tojiEmbedded.length=0;tojiAfterimages.length=0;state='start';mpMenuButtons();pausePanel.style.display='none';pauseBtn.style.display='none';document.getElementById('lifeHud').style.display='none';divergentActive=false;divergentTimer=0;divergentCooldown=0;hasPistol=false;pistolAmmo=0;groundWeapons.length=0;bullets.length=0;start.style.display='flex';syncMobileControls();}
 function showChars(){charPanel.style.display='flex';if(state==='start')start.style.display='none';syncMobileControls();}
 function hideChars(){charPanel.style.display='none';if(state==='start')start.style.display='flex';syncMobileControls();}
 
@@ -1526,6 +1533,8 @@ function mpConnect(){
     mpSocket.on('player:left',data=>{if(data&&data.name)mpShowNotice(data.name+' saiu da sala.');if(data&&data.id)mpRemotePlayers.delete(data.id);});
     mpSocket.on('player:state',data=>{if(mpInRoom&&data&&data.id!==mpLocalId){const old=mpRemotePlayers.get(data.id);mpRemotePlayers.set(data.id,{...old,...data,received:performance.now(),actionStarted:old&&old.action===data.action?old.actionStarted:performance.now()});}});
     mpSocket.on('combat:update',data=>{if(!mpInRoom||!data||!Array.isArray(data.players))return;for(const pl of data.players){if(pl.id===mpLocalId)mpLocalHp=pl.hp;else{const old=mpRemotePlayers.get(pl.id)||{};mpRemotePlayers.set(pl.id,{...old,hp:pl.hp,maxHp:100,received:performance.now()});}}const hud=document.getElementById('lifeHud');if(hud){const label=hud.querySelector('.life-label'),bar=hud.querySelector('.life-fill');if(label)label.textContent='JOGADOR — '+mpLocalHp+' HP';if(bar)bar.style.width=mpLocalHp+'%';}});
+    mpSocket.on('fx',d=>mpReceberFx(d));
+    mpSocket.on('disconnect',()=>{if(!mpInRoom)return;mpLeaveRoom();goMenu();mpShowNotice('Conexão perdida. Entre na sala novamente.');});
     mpSocket.on('combat:knock',d=>{if(!mpInRoom||!d)return;playerKnock=(d.dir===-1?-1:1)*(Number(d.force)||0);if(d.up){player.vy=Number(d.up);player.onGround=false;}});
     mpSocket.on('combat:defeated',()=>{if(!mpInRoom)return;attack=null;soru=null;chargedPunchHeld=false;mpShowNotice('Você foi derrotado! Voltando em 2 segundos…');});
     mpSocket.on('combat:respawn',d=>{if(!mpInRoom)return;worldX=Number(d?.spawnX)||260;player.yOffset=0;player.vy=0;player.onGround=true;playerKnock=0;moveVelocity=0;attack=null;});
@@ -1543,12 +1552,17 @@ function mpShowError(el,err){el.textContent=err?.message||'Não foi possível co
 // Sai da sala sem depender de resposta do servidor. A desconexão garante a remoção.
 function mpLeaveRoom(){
   mpInRoom=false;mpCurrentCode='';mpRemotePlayers.clear();mpLocalHp=100;
+  mpFxFila=[];mpTiros.length=0;Object.assign(dummy,{x:dummyStartX,yOffset:0,hp:100,vx:0,vy:0});
   if(mpSocket){if(mpSocket.connected)mpSocket.emit('room:leave',{},()=>{});mpSocket.disconnect();}
   const hud=document.getElementById('lifeHud');
   hud.querySelector('.life-label').textContent='JOGADOR — 100 HP';
   hud.querySelector('.life-fill').style.width='100%';
 }
-leaveRoomBtn.addEventListener('click',goMenu);
+leaveRoomBtn.addEventListener('click',()=>{mpLeaveRoom();mpMenuButtons();});
+function mpMenuButtons(){
+  document.getElementById('multiplayer').style.display=mpInRoom?'none':'';
+  leaveRoomBtn.style.display=mpInRoom?'flex':'none';
+}
 document.getElementById('multiplayer').addEventListener('click',mpOpen);
 document.getElementById('mpMainBack').addEventListener('click',mpClose);
 document.getElementById('createRoom').addEventListener('click',async()=>{
@@ -1574,13 +1588,43 @@ document.getElementById('lobbyPlay').addEventListener('click',()=>{
 });
 // ===== Combate entre jogadores =====
 // O atacante detecta o acerto; o servidor confere e aplica o dano.
-function mpAlvo(){
-  let melhor=null;
-  if(mpInRoom)for(const p of mpRemotePlayers.values()){
-    if(Number.isFinite(p.x)&&p.hp!==0&&(!melhor||Math.abs(p.x-worldX)<Math.abs(melhor.x-worldX)))melhor=p;
+// Numa sala, o "alvo" do jogo passa a ser o jogador mais próximo, não o manequim.
+let mpAlvoId=null,mpAlvoAtaque=null;
+function mpSyncAlvo(){
+  if(!mpInRoom)return;
+  const vivos=[...mpRemotePlayers].filter(([,p])=>Number.isFinite(p.x)&&p.hp!==0);
+  if(!attack||attack!==mpAlvoAtaque||!vivos.some(v=>v[0]===mpAlvoId)){
+    vivos.sort((u,v)=>Math.abs(u[1].x-worldX)-Math.abs(v[1].x-worldX));
+    mpAlvoId=vivos[0]?.[0]??null;mpAlvoAtaque=attack;
   }
-  return melhor?{x:melhor.x+2,yOffset:melhor.y||0,hp:1}:dummy;
+  const p=mpRemotePlayers.get(mpAlvoId);
+  Object.assign(dummy,{x:p?p.x+2:worldX+facing*400,yOffset:p?p.y||0:0,hp:p?1000:0,vx:0,vy:0,stun:0,respawn:0});
 }
+function mpAlvo(){return dummy;}
+// Efeitos visuais enviados aos outros jogadores.
+let mpFxFila=[],mpFxExtra=null;const mpTiros=[];
+function mpFx(nome,args){if(mpInRoom&&state==='playing'&&mpFxFila.length<60)mpFxFila.push([nome,args]);}
+const mpEfeitos={impactSmoke:spawnImpactSmoke,explosao:spawnExplosao,burst,soru:soruBurst,blue:blueImpactBurst,blackFlash:spawnBlackFlash};
+spawnImpactSmoke=(...a)=>{mpFx('impactSmoke',a);mpEfeitos.impactSmoke(...a);};
+spawnExplosao=(...a)=>{mpFx('explosao',a);mpEfeitos.explosao(...a);};
+burst=(...a)=>{mpFx('burst',a);mpEfeitos.burst(...a);};
+soruBurst=(...a)=>{mpFx('soru',a);mpEfeitos.soru(...a);};
+blueImpactBurst=(...a)=>{mpFx('blue',a);mpEfeitos.blue(...a);};
+spawnBlackFlash=(...a)=>{mpFx('blackFlash',a);mpEfeitos.blackFlash(...a);};
+function mpReceberFx(lista){
+  if(!mpInRoom||state==='start'||!Array.isArray(lista))return;
+  for(const [nome,args] of lista){
+    if(nome==='extra')mpFxExtra?.(args);
+    else if(nome==='tiro')mpTiros.push({x:args[0],y:args[1],vx:args[2],vy:args[3],life:40});
+    else if(Object.hasOwn(mpEfeitos,nome))mpEfeitos[nome](...args);
+  }
+}
+const mpTiroOriginal=firePistol;
+firePistol=()=>{const n=bullets.length;mpTiroOriginal();if(bullets.length>n){const t=bullets[bullets.length-1];mpFx('tiro',[t.x,t.y,t.vx,t.vy]);}};
+const mpTirosOriginal=drawBullets;
+drawBullets=()=>{mpTirosOriginal();for(let i=mpTiros.length-1;i>=0;i--){const t=mpTiros[i];t.x+=t.vx;t.y+=t.vy;R(t.x-cameraX-3,t.y-2,8,4,'#ffe08a');if(--t.life<=0)mpTiros.splice(i,1);}};
+const mpManequim=drawDummy;
+drawDummy=()=>{if(!mpInRoom)mpManequim();};
 function mpCombat(){
   if(!mpInRoom||!mpSocket?.connected||mpLocalHp<=0)return;
   const eu=worldX+player.w/2;
@@ -1588,12 +1632,11 @@ function mpCombat(){
   const acerta=(a,id,move,i,dir)=>{
     a.net=a.net||{};const k=id+':'+i;if(a.net[k])return;a.net[k]=true;
     mpSocket.emit('combat:hit',{target:id,move,i,dir});
-    burst(mpRemotePlayers.get(id).x+player.w/2,floorY-(mpRemotePlayers.get(id).y||0)-72);
   };
   for(let j=bullets.length-1;j>=0;j--){
     const b=bullets[j];
     const hit=alvos.find(([,p])=>b.x>=p.x-6&&b.x<=p.x+64&&b.y>=floorY-(p.y||0)-122&&b.y<=floorY-(p.y||0)-18);
-    if(hit){mpSocket.emit('combat:hit',{target:hit[0],move:'bullet',i:0,dir:Math.sign(b.vx)||1});burst(hit[1].x+29,b.y);bullets.splice(j,1);}
+    if(hit){mpSocket.emit('combat:hit',{target:hit[0],move:'bullet',i:0,dir:Math.sign(b.vx)||1});burst(b.x,b.y);bullets.splice(j,1);}
   }
   const a=attack;if(!a||a.charging)return;
   const t=a.t;
@@ -1631,7 +1674,8 @@ function drawRemotePlayers(){
     const sx=Math.round(p.rx-cameraX), foot=floorY-p.ry;
     if(sx < -130 || sx > 1090)continue;
     // O desenho remoto usa um snapshot completo e restaura o estado local mesmo se houver erro.
-    const saved={worldX,playerData:{...player},activeCharacter,facing,attack,keys,sprintToggle,walkTime,moveVelocity,chargedPunchHeld,hasPistol,tojiBroken,tojiSharpened,tojiKnifeAmmo,handAnchors,playerKnock,soru};
+    const alvoAntes={x:dummy.x,yOffset:dummy.yOffset};
+    const saved={divergentActive,worldX,playerData:{...player},activeCharacter,facing,attack,keys,sprintToggle,walkTime,moveVelocity,chargedPunchHeld,hasPistol,tojiBroken,tojiSharpened,tojiKnifeAmmo,handAnchors,playerKnock,soru};
     try{
       worldX=p.rx;
       Object.assign(player,{yOffset:p.ry,onGround:p.ry<=1,vy:0});
@@ -1641,9 +1685,12 @@ function drawRemotePlayers(){
       sprintToggle=false;walkTime=Number(p.walkTime)||0;moveVelocity=Number(p.vx)||0;chargedPunchHeld=false;soru=null;playerKnock=0;
       hasPistol=!!p.hasPistol;tojiBroken=!!p.tojiBroken;tojiSharpened=!!p.tojiSharpened;tojiKnifeAmmo=Number(p.tojiKnifeAmmo)||0;
       const action=(p.action&&p.action!=='idle')?p.action:null;
-      attack=action?{type:action,t:Math.min(190,(p.at||0)+(now-p.received)/16.67),facing:p.af||facing,startedGrounded:true}:null;
-      ctx.save();ctx.globalAlpha=.98;drawPlayer();ctx.restore();
+      attack=action?{type:action,t:Math.min(190,(p.at||0)+(now-p.received)/16.67),facing:p.af||facing,startedGrounded:true,targetLocked:!!p.lock,hits:[]}:null;
+      divergentActive=!!p.div;
+      if(Number.isFinite(p.tx)){dummy.x=p.tx;dummy.yOffset=p.ty||0;}
+      ctx.save();ctx.globalAlpha=.98;drawPlayer();drawTojiSword();drawHeldPistol();drawBarrageAfterimages();spawnDivergentFlames();ctx.restore();
     }finally{
+      Object.assign(dummy,alvoAntes);divergentActive=saved.divergentActive;
       worldX=saved.worldX;Object.assign(player,saved.playerData);activeCharacter=saved.activeCharacter;facing=saved.facing;attack=saved.attack;keys=saved.keys;sprintToggle=saved.sprintToggle;walkTime=saved.walkTime;moveVelocity=saved.moveVelocity;chargedPunchHeld=saved.chargedPunchHeld;hasPistol=saved.hasPistol;tojiBroken=saved.tojiBroken;tojiSharpened=saved.tojiSharpened;tojiKnifeAmmo=saved.tojiKnifeAmmo;handAnchors=saved.handAnchors;playerKnock=saved.playerKnock;soru=saved.soru;
     }
     const hp=Math.max(0,Math.min(100,Number.isFinite(p.hp)?p.hp:100));
@@ -1657,11 +1704,15 @@ function drawRemotePlayers(){
 setInterval(()=>{
   if(!mpInRoom||!mpSocket?.connected||(state!=='playing'&&state!=='paused'))return;
   const now=performance.now();if(now-mpLastSent<30)return;mpLastSent=now;
-  mpSocket.volatile.emit('player:state',{at:attack?.t||0,af:attack?.facing||facing,x:worldX,y:player.yOffset,facing,character:activeCharacter,action:(attack?.charging?'idle':(attack?.type||'idle')),vx:moveVelocity+kickDashVelocity+punchDashVelocity,walkTime,hasPistol,tojiBroken,tojiSharpened,tojiKnifeAmmo});
+  mpSocket.volatile.emit('player:state',{div:divergentActive,lock:!!attack?.targetLocked,tx:dummy.x,ty:dummy.yOffset,at:attack?.t||0,af:attack?.facing||facing,x:worldX,y:player.yOffset,facing,character:activeCharacter,action:(attack?.charging?'idle':(attack?.type||'idle')),vx:moveVelocity+kickDashVelocity+punchDashVelocity,walkTime,hasPistol,tojiBroken,tojiSharpened,tojiKnifeAmmo});
 },33);
 
 canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='playing'&&activeCharacter==='toji'&&!hasPistol&&tojiBroken){if(attack&&attack.type==='tojiThrow'&&attack.charging)releaseTojiCharge();else throwTojiShard();}else firePistol();});
-document.getElementById('play').onclick=begin;
+// Numa sala, o play volta à partida sem reiniciar.
+document.getElementById('play').onclick=()=>{
+  if(!mpInRoom)return begin();
+  state='playing';start.style.display='none';pauseBtn.style.display='block';document.getElementById('lifeHud').style.display='block';syncMobileControls();
+};
 pauseBtn.onclick=pause;
 document.getElementById('resume').onclick=resume;
 document.getElementById('mainMenu').onclick=goMenu;
@@ -1714,6 +1765,8 @@ function clearPressedKeys(){
 window.addEventListener('blur',clearPressedKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPressedKeys();});
 
+document.getElementById('runToggle').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='playing')sprintToggle=!sprintToggle;});
+
 // Converte os toques em teclas que o jogo já utiliza no teclado.
 syncMobileControls();
 (()=>{
@@ -1740,7 +1793,8 @@ syncMobileControls();
 (()=>{
 const fx=[];let antes=performance.now(),dt=1,eraDiv=false,visto=null,tremor=0,rastro=0,relogio=0;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const add=o=>{o.max=o.life;fx.push(o)};
+const add=o=>{o.max=o.life;fx.push(o);if(o.k!=='raios')mpFx('extra',{...o});};
+mpFxExtra=o=>{if(o&&['anel','risco','corte','pilar','estrela','clarao'].includes(o.k)&&fx.length<400)fx.push({...o});};
 const anel=(x,y,r,v,life,cor,esp,achat=1)=>add({k:'anel',x,y,r,v,life,cor,esp,achat});
 const risco=(x,y,vx,vy,len,life,cor,esp=3)=>add({k:'risco',x,y,vx,vy,len,life,cor,esp});
 const clarao=(cor,life,forca)=>add({k:'clarao',cor,life,forca});
