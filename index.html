@@ -2964,6 +2964,8 @@ function drawRemotePlayers(){
     const idade=Math.min(8,(now-p.received)/16.67),destino=p.x+(p.vx||0)*idade;
     if(!Number.isFinite(p.rx)||Math.abs(destino-p.rx)>250){p.rx=destino;p.ry=p.y||0;}
     p.rx+=(destino-p.rx)*.55;p.ry+=((p.y||0)-p.ry)*.65;
+    const preso=window.posePreso?.(id);
+    if(preso){p.rx=preso.x-player.w/2;p.ry=Math.max(0,floorY-72-preso.y);}
     const sx=Math.round(p.rx-cameraX), foot=floorY-p.ry;
     if(!cameraDentroDaTela(sx,130))continue;
     // O desenho remoto usa um snapshot completo e restaura o estado local mesmo se houver erro.
@@ -2978,11 +2980,13 @@ function drawRemotePlayers(){
       sprintToggle=Math.abs(p.vx||0)>(activeCharacter==='toji'?8:5.2);walkTime=(Number(p.walkTime)||0)+(Math.abs(p.vx||0)>.15?idade*(sprintToggle?.29:.16):0);moveVelocity=Number(p.vx)||0;chargedPunchHeld=false;soru=null;playerKnock=0;
       hasPistol=!!p.hasPistol;tojiBroken=!!p.tojiBroken;tojiSharpened=!!p.tojiSharpened;tojiKnifeAmmo=Number(p.tojiKnifeAmmo)||0;
       const action=(p.action&&p.action!=='idle')?p.action:null;
-      attack=action?{type:action,stage:p.as||'',t:Math.min(190,(p.at||0)+(now-p.received)/16.67),hopAt:p.ha,slamAt:p.sa,facing:p.af||facing,startedGrounded:true,targetLocked:!!p.lock,hits:[]}:null;
+      attack=action?{type:action,passo:parseInt(p.as)||0,alto:String(p.as||'').includes('A'),dir:p.af||facing,stage:p.as||'',t:Math.min(190,(p.at||0)+(now-p.received)/16.67),hopAt:p.ha,slamAt:p.sa,facing:p.af||facing,startedGrounded:true,targetLocked:!!p.lock,hits:[]}:null;
       divergentActive=!!p.div;
       if(Number.isFinite(p.tx)){dummy.x=p.tx;dummy.yOffset=p.ty||0;}
-      ctx.save();ctx.globalAlpha=.98;drawPlayer();drawTojiSword();drawHeldPistol();drawBarrageAfterimages();spawnDivergentFlames();ctx.restore();
-    }finally{
+      ctx.save();ctx.globalAlpha=.98;window.desenhandoRemoto=true;
+      if(preso?.ang){ctx.translate(preso.x-cameraX,preso.y);ctx.rotate(preso.ang);ctx.translate(cameraX-preso.x,-(floorY-p.ry-72));}
+      drawPlayer();drawTojiSword();drawHeldPistol();drawBarrageAfterimages();spawnDivergentFlames();ctx.restore();
+    }finally{window.desenhandoRemoto=false;
       Object.assign(dummy,alvoAntes);divergentActive=saved.divergentActive;
       worldX=saved.worldX;Object.assign(player,saved.playerData);activeCharacter=saved.activeCharacter;facing=saved.facing;attack=saved.attack;keys=saved.keys;sprintToggle=saved.sprintToggle;walkTime=saved.walkTime;moveVelocity=saved.moveVelocity;chargedPunchHeld=saved.chargedPunchHeld;hasPistol=saved.hasPistol;tojiBroken=saved.tojiBroken;tojiSharpened=saved.tojiSharpened;tojiKnifeAmmo=saved.tojiKnifeAmmo;handAnchors=saved.handAnchors;playerKnock=saved.playerKnock;soru=saved.soru;
     }
@@ -4017,7 +4021,7 @@ function azulMundo(dt){
       s:3+Math.floor(Math.random()*7),c:['#7a5a3c','#9c7a55','#8d8d8d','#5f5f64'][Math.floor(Math.random()*4)]});
   }
   // puxa o inimigo (só no modo treino)
-  if(mpInRoom||dummy.hp<=0||b.fase==='some'){b.preso=false;return;}
+  if(dummy.hp<=0||b.fase==='some'){b.preso=false;return;}
   const ex=dummy.x+27,ey=floorY-dummy.yOffset-72;
   if(!b.preso&&Math.hypot(ex-b.x,ey-b.y)<(b.fase==='fica'?430:190))b.preso=true;
   if(!b.preso)return;
@@ -4026,7 +4030,9 @@ function azulMundo(dt){
   dummy.x+=(tx-27-dummy.x)*k;
   dummy.yOffset=Math.max(0,dummy.yOffset+(floorY-72-ty-dummy.yOffset)*k);
   dummy.vx=0;dummy.vy=0;dummy.stun=2;
-  if(b.fase==='fica'&&Math.hypot(dummy.x+27-b.x,floorY-dummy.yOffset-72-b.y)<b.r+60){
+  if(b.fase==='fica'&&(mpInRoom?Math.hypot(ex-b.x,ey-b.y)<430:Math.hypot(dummy.x+27-b.x,floorY-dummy.yOffset-72-b.y)<b.r+60)){
+    // no multiplayer o jogador puxado vai até a esfera, em todas as telas
+    if(mpInRoom&&mpAlvoId){mpEfeitos.preso(mpAlvoId,tx,ty,0);mpFx('preso',[mpAlvoId,tx,ty,0]);}
     b.acc+=AZUL.dps*dt/60;
     const n=Math.floor(b.acc+1e-6);
     if(n>0){b.acc-=n;dummy.hp=Math.max(0,dummy.hp-n);dummy.flash=4;}
@@ -4150,7 +4156,7 @@ function vermEstourar(x,y,dir){
   window.fxApi.tremer(26);
   // acerta quem estiver no ponto do estouro ou dentro do leque (só no modo treino)
   const dx=(dummy.x+27-x)*dir,dy=floorY-dummy.yOffset-72-y;
-  if(!mpInRoom&&dummy.hp>0&&dx>-60&&dx<VERM.alcance&&Math.abs(dy)<65+Math.max(0,dx)*Math.tan(VERM.abertura)){
+  if(dummy.hp>0&&dx>-60&&dx<VERM.alcance&&Math.abs(dy)<65+Math.max(0,dx)*Math.tan(VERM.abertura)){
     dummy.hp=Math.max(0,dummy.hp-VERM.dano);dummy.flash=16;dummy.stun=0;dummy.vx=dir*20;dummy.vy=7;dummy.yOffset=Math.max(dummy.yOffset,8);
   }
 }
@@ -4159,7 +4165,7 @@ function vermMundo(dt){
   if(vermExp&&(vermExp.t+=dt)>=VERM.vida)vermExp=null;
   const p=vermTiro;if(!p)return;
   p.t+=dt;p.x+=p.dir*VERM.veloc*dt;
-  const perto=!mpInRoom&&dummy.hp>0&&Math.abs(dummy.x+27-p.x)<44&&Math.abs(floorY-dummy.yOffset-72-p.y)<70;
+  const perto=dummy.hp>0&&Math.abs(dummy.x+27-p.x)<44&&Math.abs(floorY-dummy.yOffset-72-p.y)<70;
   if(perto||p.t>=VERM.voo||p.x<30||p.x>worldWidth-30){vermTiro=null;vermEstourar(p.x,p.y,p.dir);}
 }
 function vermEscuro(){
@@ -4308,7 +4314,7 @@ function roxoMundo(dt){
     const lado=Math.random()<.5?-1:1;
     p.vento.push({x:p.x-p.dir*Math.random()*30,y:Math.min(floorY-4,p.y+lado*(ROXO.raio*(.75+Math.random()*.5))),l:34+Math.random()*40,curva:lado*Math.random()*16,vida:14});
   }
-  if(!p.acertou&&!mpInRoom&&dummy.hp>0&&Math.abs(dummy.x+27-p.x)<ROXO.raio+20&&Math.abs(floorY-dummy.yOffset-72-p.y)<ROXO.raio+60){
+  if(!p.acertou&&dummy.hp>0&&Math.abs(dummy.x+27-p.x)<ROXO.raio+20&&Math.abs(floorY-dummy.yOffset-72-p.y)<ROXO.raio+60){
     p.acertou=true;dummy.hp=Math.max(0,dummy.hp-ROXO.dano);dummy.flash=20;dummy.stun=0;dummy.vx=p.dir*24;dummy.vy=9;dummy.yOffset=Math.max(dummy.yOffset,8);
     window.fxApi.anel(p.x,p.y,40,12,24,'#d9a8ff',9);window.fxApi.tremer(26);
   }
@@ -4913,7 +4919,7 @@ const CARGA={normal:15,forte:21,segurar:30,limite:120,recarga:90,avanco:34};
 let cargaCd=0;
 function gojoCarga(){
   if(!gojoPode()||cargaCd>0||!player.onGround)return;
-  const dir=!mpInRoom&&dummy.hp>0?(Math.sign(dummy.x+27-(worldX+player.w/2))||facing):facing;
+  const dir=dummy.hp>0?(Math.sign(dummy.x+27-(worldX+player.w/2))||facing):facing;
   attack={type:'gojoCarga',t:0,dir,fase:'carrega',soltou:0,tf:0};facing=dir;moveVelocity=0;
 }
 function cargaConjurar(dt){
@@ -4929,7 +4935,7 @@ function cargaConjurar(dt){
     }
     return;
   }
-  const cx=worldX+player.w/2,frente=!mpInRoom&&dummy.hp>0&&(dummy.x+27-cx)*a.dir>0;
+  const cx=worldX+player.w/2,frente=dummy.hp>0&&(dummy.x+27-cx)*a.dir>0;
   if(a.fase==='avanca'){
     const falta=frente?(dummy.x+27-cx)*a.dir-62:300-CARGA.avanco*a.tf;
     const passo=Math.max(0,Math.min(CARGA.avanco*dt,falta));
@@ -4986,7 +4992,7 @@ function fusaoMundo(dt){
   if(f.t<FUSAO.gira){f.rastro.push(fusaoVermelha(f));if(f.rastro.length>18)f.rastro.shift();fxa.tremer(2);}
   if(passou(FUSAO.gira)){fxa.anel(f.x,f.y,f.r,7,20,'#ffffff',7);fxa.tremer(16);fxa.add({k:'clarao',cor:'#e9c8ff',life:12,forca:.6});}
   if(f.t>FUSAO.encolhe&&f.t<FUSAO.cresce)fxa.tremer(3+10*(f.t-FUSAO.encolhe)/(FUSAO.cresce-FUSAO.encolhe));
-  const alvo=!mpInRoom&&dummy.hp>0&&Math.hypot(dummy.x+27-f.x,floorY-dummy.yOffset-72-f.y)<FUSAO.raio;
+  const alvo=dummy.hp>0&&Math.hypot(dummy.x+27-f.x,floorY-dummy.yOffset-72-f.y)<FUSAO.raio;
   if(alvo&&f.t<FUSAO.cresce){
     // o inimigo fica sendo puxado até a explosão
     dummy.x+=(f.x-27-dummy.x)*Math.min(1,.04*dt);dummy.vx=0;dummy.vy=0;dummy.stun=2;
@@ -5091,7 +5097,7 @@ function gojoTeclaE(){
 }
 // Combo: aparece colado no inimigo, tudo em câmera lenta, e o soco o joga longe.
 function iniciarFinal(){
-  if(!gojoPode()||mpInRoom||dummy.hp<=0||teleCd>0)return false;
+  if(!gojoPode()||dummy.hp<=0||teleCd>0)return false;
   const dx=dummy.x+27-(worldX+player.w/2);
   if(Math.abs(dx)>TELE.alcance)return false;
   const dir=Math.sign(dx)||facing;
@@ -5321,6 +5327,7 @@ function m1Iniciar(passo,alto){
   const lado=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
   if(lado)facing=activeCharacter==='toji'?-lado:lado;
   attack={type:'m1',t:0,passo,alto:!!alto,dir:m1Dir(),bateu:false};
+  attack.stage=passo+(alto?'A':'');
   m1Fila=false;m1Janela=0;punchDashVelocity=attack.dir*4;kickDashVelocity=0;
 }
 function m1Clique(){
@@ -5333,6 +5340,15 @@ function m1Passo(){
   const a=attack,d=a.dir,forte=a.alto||a.passo===3;
   if(!a.bateu&&a.t>=5){
     a.bateu=true;
+    if(mpInRoom&&mpSocket?.connected)for(const [id,o] of mpRemotePlayers){
+      const f=(o.x-worldX)*d;
+      if(!Number.isFinite(o.x)||o.hp===0||f<=-25||f>=M1.alcance||Math.abs((o.y||0)-player.yOffset)>=70)continue;
+      const move=a.alto?'uppercut':a.passo===3?'chargedpunch':'especial';
+      mpSocket.emit('combat:hit',{target:id,move,i:2+a.passo,dir:d,damage:M1.dano[a.passo]});
+      burst(o.x+32,floorY-(o.y||0)-72);
+      if(activeCharacter==='gojo')window.carregarEspecialGojo?.(2.304);
+      if(activeCharacter==='sukuna')window.carregarBarraSukuna?.(2.304);
+    }
     const dist=(dummy.x+27-(worldX+player.w/2))*d;
     if(!mpInRoom&&!boneQueda&&dummy.hp>0&&dist>-25&&dist<M1.alcance&&Math.abs(dummy.yOffset-player.yOffset)<70){
       // Cada M1 do Gojo que acerta carrega a barra como uma pedrinha da 1ª habilidade.
@@ -5552,6 +5568,56 @@ drawParticles=function(){
       for(const f of [gojoDesenharEsfera,azulDesenhar,vermDesenhar,roxoDesenhar,gojoDesenharRaios]){try{f();}catch(e){console.warn(e);}}
     }finally{por(meu);attack=ataque;ctx.restore();}
   }
+};
+})();
+</script>
+<script>
+/* Multiplayer: o alvo do X acompanha a mão de quem agarra, em todas as telas */
+(()=>{
+const presos=new Map();let fixo=null;
+// Onde o peito do alvo deve estar agora, calculado por quem está agarrando
+function meuAgarrao(){
+  const a=attack;
+  if(!mpInRoom||!a){fixo=null;return null;}
+  if(a.type==='sukunaGrab'&&a.targetId){
+    const d=a.facing??facing,c=worldX+player.w/2,k=a.t-(a.ini||0),id=a.targetId;
+    if(a.stage==='drag')return {id,x:c+d*52,y:floorY-17,ang:d*1.52};
+    if(a.stage==='lift'){const u=reiSuave(k/16);return {id,x:c+d*52,y:floorY-24-80*u,ang:d*1.52*(1-u)+d*.12*u};}
+    if(a.stage==='cuts')return {id,x:c+d*52,y:floorY-104,ang:d*.12};
+    if(a.stage==='windup'){const u=reiSuave(Math.min(1,k/8));return {id,x:c+d*(52-70*u),y:floorY-104-22*u,ang:d*(.12+.4*u)};}
+    if(a.stage==='throw'&&a.voo)return {id,x:a.voo.x,y:a.voo.y,ang:a.voo.ang};
+  }else if(a.type==='gojoSocos'&&a.travado&&mpAlvoId){
+    const o=mpRemotePlayers.get(mpAlvoId);
+    if(o&&fixo?.a!==a)fixo={a,id:mpAlvoId,x:o.x+player.w/2,y:floorY-(o.y||0)-72,ang:0};
+    return fixo;
+  }
+  return null;
+}
+const recebido=id=>{const v=presos.get(id);return v&&performance.now()<v.fim?v:null;};
+window.posePreso=id=>{const m=meuAgarrao();return m&&m.id===id?m:recebido(id);};
+mpEfeitos.preso=(id,x,y,ang)=>presos.set(id,{x,y,ang,fim:performance.now()+220});
+setInterval(()=>{
+  if(!mpInRoom||state!=='playing')return;
+  const m=meuAgarrao();
+  if(m)mpFx('preso',[m.id,m.x,m.y,m.ang]);
+},33);
+// Quem foi agarrado não se mexe até ser solto
+const antes=mpSyncAlvo;
+mpSyncAlvo=function(){
+  const v=mpInRoom&&recebido(mpLocalId);
+  if(v){
+    worldX=v.x-player.w/2;player.yOffset=Math.max(0,floorY-72-v.y);player.vy=0;player.onGround=player.yOffset<=1;
+    moveVelocity=kickDashVelocity=punchDashVelocity=0;attack=null;
+    for(const k in keys)keys[k]=false;
+  }
+  return antes.apply(this,arguments);
+};
+const desenho=drawPlayer;
+drawPlayer=function(){
+  const v=mpInRoom&&!window.desenhandoRemoto&&recebido(mpLocalId);
+  if(!v||!v.ang)return desenho.apply(this,arguments);
+  ctx.save();ctx.translate(v.x-cameraX,v.y);ctx.rotate(v.ang);ctx.translate(cameraX-v.x,-(floorY-player.yOffset-72));
+  try{return desenho.apply(this,arguments);}finally{ctx.restore();}
 };
 })();
 </script>
